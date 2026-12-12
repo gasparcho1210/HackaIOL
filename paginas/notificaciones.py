@@ -170,15 +170,11 @@ with c_baja:
         with st.form("baja"):
             st.markdown("**Quitar un número**")
             quitar = st.selectbox("Número", range(len(dests)), format_func=lambda i: etiqueta(dests[i]))
-            confirmar = st.checkbox("Sí, quiero quitarlo")
             if st.form_submit_button("Quitar"):
-                if not confirmar:
-                    st.warning("Marcá la confirmación para quitarlo.")
-                else:
-                    registro.olvidar(dests[quitar].numero)
-                    avisar(f"Quitado {enmascarar(dests.pop(quitar).numero)}.")
-                    persistir()
-                    st.rerun()
+                registro.olvidar(dests[quitar].numero)
+                avisar(f"Quitado {enmascarar(dests.pop(quitar).numero)}.")
+                persistir()
+                st.rerun()
 
 if not dests:
     st.stop()
