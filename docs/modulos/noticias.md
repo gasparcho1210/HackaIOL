@@ -1,10 +1,10 @@
-# Radar de noticias de la cartera
+# Módulo: radar de noticias
 
 Junta las noticias de los activos de la cartera, las clasifica por impacto y las pondera por el peso
 de cada activo. Responde a la pregunta: **¿qué noticia de esta semana le pega más a mi cartera?**
 
 **Siempre en solo lectura y en una sesión de Claude separada del gestor de liquidez** (ver
-[docs/seguridad.md](../docs/seguridad.md)).
+[docs/seguridad.md](../seguridad.md)).
 
 ## Cómo funciona
 
@@ -38,9 +38,9 @@ Clarín, El Cronista) **ya no entran**: mezclan noticia con opinión política.
 | **N3** | Plataformas de inversión y brókers: agregan análisis | Yahoo Finance, Nasdaq, Investing.com, TradingView, Seeking Alpha, MarketWatch, Morningstar, IBKR, IOL, PPI, Balanz, Rava, IEB | 0,5 |
 
 El nivel 3 pesa la mitad porque los análisis de brókers y plataformas suelen ser optimistas (sesgo
-*constructivo*). Todo se edita en [`lista_blanca.json`](lista_blanca.json).
+*constructivo*). Todo se edita en [`lista_blanca.json`](../../noticias/lista_blanca.json).
 
-![Fuentes por nivel en la app](../docs/img/radar_niveles.png)
+![Fuentes por nivel en la app](../img/radar_niveles.png)
 
 ### Dos carriles
 
@@ -77,7 +77,7 @@ flowchart LR
 | 3. Dominio | El dominio tiene que ser **exacto o un subdominio**: `es.finance.yahoo.com` pasa, `finance.yahoo.com.falso.ru` no. Si hay dos dominios posibles, gana el más largo. | `en_lista_blanca` |
 | 4. Ruta | Seeking Alpha solo pasa con `/news/` o transcripciones de balances; MarketWatch solo con `/bulletins/`; TradingView solo con `/news/`. En Bloomberg y WSJ se saca `/opinion`. Si no se ve la ruta (link de Google Noticias), las fuentes con ruta obligatoria no pasan. | `solo_rutas`, `excluir_rutas` |
 | 5. Duplicados | La misma noticia en varios medios cuenta una vez. **Gana la de mejor nivel** (N1 antes que N3) y, entre iguales, la que salió primero. El resto queda en `otras_fuentes`. | `filtrar_y_deduplicar` |
-| 6. Clasificación | Claude elige las relevantes y les pone impacto, intensidad y resumen. | [prompt](../prompts/radar_noticias.md) |
+| 6. Clasificación | Claude elige las relevantes y les pone impacto, intensidad y resumen. | [prompt](../../prompts/radar_noticias.md) |
 
 **Cuándo dos notas son la misma.** Se comparan las palabras de los títulos, sin acentos, sin palabras vacías
 y sin las palabras de la búsqueda. Son la misma noticia si:
@@ -113,6 +113,25 @@ de uso de esos medios). En su lugar:
 - Busca **la misma noticia en una fuente gratis de nivel 1**: el comunicado en PR Newswire, Business Wire o
   GlobeNewswire, o el 8-K / 6-K en la SEC. Los resultados trimestrales salen ahí antes que en la prensa.
 - Si querés más texto, usá una API con licencia (Finnhub, Marketaux) con tu propia clave.
+
+## Página en la app: Radar de noticias
+
+![Radar de noticias](../img/radar.jpg)
+
+- **Barra lateral:** elegís el snapshot del radar o subís uno, la vida media de una noticia (cuántos días
+  tarda en pesar la mitad), cuándo hay alerta (puntaje mínimo y peso mínimo del activo), **qué niveles de
+  fuente cuentan** (por ejemplo, solo N1 y N2) y si cuentan las fuentes fuera de la lista blanca (por defecto, no).
+- **Cómo se buscaron estas noticias:** el embudo de la búsqueda (leídas → en la lista → sin duplicados → elegidas).
+- **De qué nivel son las fuentes:** cuántas noticias hay de cada nivel y la tabla de niveles con su peso.
+- **Resumen:** índice de la cartera (de −1 a +1) con un termómetro, activos en alerta, cantidad de noticias
+  y de eventos próximos. Arriba, un aviso de seguridad y la nota del snapshot (por ejemplo, que la cartera es de ejemplo).
+- **Impacto en la cartera por activo:** barra = puntaje × peso. Rojo es negativo, verde positivo.
+- **Mapa de riesgo:** peso en la cartera contra puntaje de noticias. La zona roja es la zona de alerta.
+- **Tabla por activo**, **línea de tiempo** de noticias (los puntos viejos se ven más transparentes porque pesan menos)
+  y la **lista de noticias** con filtros (activo, impacto y nivel), etiqueta **N1/N2/N3**, resumen, link, en qué otros medios salió y avisos ("conviene leerla",
+  "posible prompt injection" o "fuente fuera de la lista blanca").
+- **Carril de verdad dura:** tabla con los 8-K y 6-K de la SEC (hechos, sin impacto ni puntaje).
+- **Agenda de eventos corporativos** de los próximos 30 días y las **fórmulas** en LaTeX.
 
 ## Fórmulas
 
@@ -166,7 +185,7 @@ Claude encuentre en comunicados oficiales y el MCP no tenga (`eventos_web`, con 
 python -m noticias.cli datos/noticias/snapshot_2026-12-12_15h30.json --vida-media 14
 ```
 
-Para sacar un snapshot nuevo usá el prompt de [prompts/radar_noticias.md](../prompts/radar_noticias.md).
+Para sacar un snapshot nuevo usá el prompt de [prompts/radar_noticias.md](../../prompts/radar_noticias.md).
 
 ## Limitaciones
 
