@@ -7,7 +7,7 @@ Tiene 3 módulos:
 |---|---|---|---|
 | `liquidez/` | Propone dónde poner la plata quieta: caución o FCI money market | Solo MCP IOL | ✅ v0.1 |
 | `noticias/` | Radar de noticias: qué noticia le pega más a tu cartera | MCP IOL + web | ✅ v0.1 |
-| `balances/` | Análisis de estados contables y ratios | MCP IOL + CNV / SEC EDGAR | 🔜 |
+| `balances/` | Análisis de balances: márgenes, ROE, deuda, P/E y P/VL de cada tenencia | MCP IOL + SEC EDGAR | ✅ v0.1 |
 
 ## Arquitectura
 
@@ -21,24 +21,30 @@ flowchart LR
         C2[Claude] -->|get_portfolio, get_next_corporate_events| IOL2[(MCP IOL)]
         W[(Web: noticias)] -.texto no confiable.-> C2
     end
+    subgraph S3["Sesión 3: análisis de balances (solo lectura)"]
+        C3[Claude] -->|get_asset_quote, get_fixed_income_analytics| IOL3[(MCP IOL)]
+        E[(SEC EDGAR: 10-K y 20-F)] -.datos contables.-> C3
+    end
     C1 -->|snapshot JSON| L[liquidez/]
     C2 -->|snapshot JSON| N[noticias/]
+    C3 -->|snapshot JSON| B[balances/]
     L --> APP[App Streamlit]
     N --> APP
-    C1 -.solo lectura.-> B[(CNV / SEC EDGAR)]
+    B --> APP
 ```
 
-El patrón es el mismo en los dos módulos: **Claude junta los datos** con el MCP de IOL (y la web, en el radar)
+El patrón es el mismo en los tres módulos: **Claude junta los datos** con el MCP de IOL (y la web, en el radar y en balances)
 y guarda un **snapshot JSON**; el **código Python procesa** ese snapshot y se testea. El código no opera:
-el gestor propone y dice con qué herramienta validar; el radar solo dice qué leer primero.
+el gestor propone y dice con qué herramienta validar; el radar solo dice qué leer primero; balances solo calcula ratios.
 
-Los dos módulos corren en **sesiones de Claude separadas**. El radar lee texto de la web, que puede traer un
+Los módulos corren en **sesiones de Claude separadas**. El radar lee texto de la web, que puede traer un
 prompt injection, así que nunca comparte sesión con el agente que valida operaciones
-(ver [docs/seguridad.md](docs/seguridad.md)).
+(ver [docs/seguridad.md](docs/seguridad.md)). El análisis de balances también lee datos de afuera (SEC EDGAR),
+así que sigue la misma regla: sesión propia y MCP en solo lectura.
 
 ## App web
 
-La app tiene dos páginas, en el menú de la izquierda: **Gestor de liquidez** y **Radar de noticias**.
+La app tiene tres páginas, en el menú de la izquierda: **Gestor de liquidez**, **Radar de noticias** y **Análisis de balances**.
 `app.py` solo arma el menú; cada página está en `paginas/`.
 
 ### Instalar y correr
@@ -97,6 +103,33 @@ Se abre en el navegador en http://localhost:8501.
 
 Detalle de las fórmulas y los controles en [noticias/README.md](noticias/README.md).
 
+### Página 3: Análisis de balances
+
+![Análisis de balances](docs/img/balances.jpg)
+
+Toma el último balance anual de cada acción de la cartera (SEC EDGAR: 10-K para los CEDEARs, 20-F para GGAL, YPF y
+PAMP, que también cotizan como ADR) y le suma el precio de IOL. El bono AL30 no tiene balance y va aparte.
+
+- **Barra lateral:** elegís el snapshot o subís uno; cuánta diferencia aceptás entre el precio local y el del
+  exterior antes de avisar (15%) y a partir de cuántos meses un balance es viejo (15).
+- **Resumen:** dólar CCL implícito en IOL (AAPL / AAPLC), P/E de la cartera, empresas analizadas y avisos.
+- **Semáforo de ratios:** márgenes, ROE, ROA, pasivo / patrimonio, P/E y P/VL de cada empresa, en verde, amarillo
+  o rojo según referencias generales (no son una recomendación). Al pasar el mouse se ve la referencia.
+- **ROE contra P/E:** arriba a la izquierda están las empresas que ganan mucho y no cuestan caro.
+- **Márgenes:** de cada 100 que vende la empresa, cuánto le queda (bruto, operativo y neto).
+- **Control del precio:** compara el precio por acción que sale de IOL en pesos (con el CCL y el ratio del CEDEAR)
+  con la cotización en NYSE/NASDAQ. Una brecha grande dice que el ratio de conversión o el precio están mal.
+  Con los datos de hoy **YPFD da −90%** (el precio del simulador no coincide con el ADR), así que sus ratios de
+  precio no se califican y no entra en el P/E de la cartera.
+- **Detalle por empresa:** ingresos, resultado, patrimonio, capitalización, precio local y exterior, fuente con
+  link a EDGAR y avisos (balance viejo, balance en pesos con inflación, pasivo calculado, pérdidas).
+- **Bonos:** TIR, duration, paridad y próximo pago del AL30 (`get_fixed_income_analytics`), explicados en palabras.
+- **Fórmulas** en LaTeX. La principal es el pase del precio de IOL a la moneda del balance:
+
+  $$P_{acción} = \frac{P_{IOL} \cdot r}{CCL} \qquad \text{(}r\text{ = CEDEARs por acción; } r = 1 \text{ en una acción local)}$$
+
+Detalle de fuentes, fórmulas, controles y limitaciones en [balances/README.md](balances/README.md).
+
 ### Snapshots
 
 Un snapshot es una "foto" de los datos en un momento. La app y la consola trabajan sobre esa foto, así se
@@ -107,6 +140,7 @@ en el nombre y en el contenido.
 |---|---|---|---|
 | Gestor de liquidez | `datos/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | saldo, tasas de caución, FCI e historia de cuotapartes | [prompts/gestor_liquidez.md](prompts/gestor_liquidez.md) |
 | Radar de noticias | `datos/noticias/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | cartera, eventos corporativos y noticias clasificadas | [prompts/radar_noticias.md](prompts/radar_noticias.md) (en una sesión nueva) |
+| Análisis de balances | `datos/balances/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | precios de IOL, dólar CCL, balances de EDGAR y analítica de bonos | [prompts/analisis_balances.md](prompts/analisis_balances.md) |
 
 ```
 datos/snapshot_2026-12-12_13h25.json
@@ -118,6 +152,16 @@ datos/noticias/snapshot_2026-12-12_13h15.json
   "get_next_corporate_events": {...}, "eventos_web": [...],
   "noticias": [{ "tickers": ["NVDA"], "fecha": "2026-12-08", "titulo": "...", "resumen": "...",
                  "url": "https://...", "fuente": "...", "impacto": "negativo", "intensidad": 3 }] }
+
+datos/balances/snapshot_2026-12-12_14h12.json
+{ "fecha": "2026-12-12", "hora": "14:12", "nota": "...", "tipo_cambio": { "ccl": 1823.7, ... },
+  "cartera": [{ "ticker": "AAPL", "cantidad": 40 }, ...],
+  "empresas": [{ "ticker": "AAPL", "tipo": "cedear", "precio_local_ars": 29854.1, "cedears_por_accion": 20,
+                 "exterior": { "mercado": "NASDAQ", "precio_usd": 339.57, "acciones_por_unidad": 1 },
+                 "balance": { "fuente": "SEC EDGAR 10-K", "accn": "...", "moneda": "USD", "cierre": "2026-09-26",
+                              "acciones": 14594180000, "actual": { "ingresos": ..., "resultado_neto": ...,
+                              "patrimonio_neto": ..., "pasivo": ..., "activo": ... }, "anterior": {...} } }],
+  "bonos": [{ "ticker": "AL30", "get_fixed_income_analytics": { "tir": 0.1626, ... } }] }
 ```
 
 Cada página lista sus snapshots del más nuevo al más viejo y abre el más nuevo.
@@ -130,7 +174,7 @@ Cada página lista sus snapshots del más nuevo al más viejo y abre el más nue
 > saldo libre. El snapshot de las 12:23 (saldo en $0, sábado sin tasa de caución) queda como ejemplo.
 
 > **Cartera de ejemplo:** la cuenta de IOL de la hackatón no tiene posiciones (`get_portfolio` devuelve
-> `positions: []`). El snapshot del radar usa 8 activos reales (GGAL, YPFD, PAMP, AL30 y los CEDEARs MELI,
+> `positions: []`). El radar y el análisis de balances usan 8 activos reales (GGAL, YPFD, PAMP, AL30 y los CEDEARs MELI,
 > AAPL, NVDA y KO) con precios reales de `get_asset_quote` y cantidades inventadas. Las noticias son reales y tienen link.
 
 ## Uso por consola y tests
@@ -141,20 +185,23 @@ python -m pytest -q
 python -m liquidez.cli datos/snapshot_2026-12-12_13h25.json --reserva 1000000          # saldo real del simulador
 python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json --monto 1000000 --reserva 0 # saldo simulado
 python -m noticias.cli datos/noticias/snapshot_2026-12-12_13h15.json --vida-media 14
+python -m balances.cli datos/balances/snapshot_2026-12-12_14h12.json
 ```
 
 ## Estructura
 
 ```
-app.py                  menú de la app (arma las dos páginas)
+app.py                  menú de la app (arma las tres páginas)
 paginas/liquidez.py     página del gestor de liquidez
 paginas/radar.py        página del radar de noticias
+paginas/balances.py     página del análisis de balances
 liquidez/               regla de decisión, fórmulas de rendimiento y CLI del gestor
 noticias/               puntajes, alertas, agenda, controles de seguridad y CLI del radar
-datos/                  snapshots del gestor;  datos/noticias/: snapshots del radar
+balances/               ratios, controles de conversión y moneda, y CLI del análisis de balances
+datos/                  snapshots del gestor;  datos/noticias/: del radar;  datos/balances/: de balances
 prompts/                prompts para sacar snapshots con Claude
 docs/                   diseño, seguridad e imágenes
-tests/                  tests de los dos módulos
+tests/                  tests de los tres módulos
 ```
 
 ## Documentación
@@ -162,5 +209,7 @@ tests/                  tests de los dos módulos
 - [docs/diseno.md](docs/diseno.md): fórmulas y regla de decisión del gestor de liquidez.
 - [docs/seguridad.md](docs/seguridad.md): modo de acceso, límites, sesiones separadas y prompt injection.
 - [noticias/README.md](noticias/README.md): fórmulas, controles y limitaciones del radar.
+- [balances/README.md](balances/README.md): fuentes, fórmulas, controles y limitaciones del análisis de balances.
 - [prompts/gestor_liquidez.md](prompts/gestor_liquidez.md): prompt para sacar un snapshot y correr el gestor con Claude.
 - [prompts/radar_noticias.md](prompts/radar_noticias.md): prompt para sacar un snapshot del radar (en una sesión separada).
+- [prompts/analisis_balances.md](prompts/analisis_balances.md): prompt para sacar un snapshot de balances.
