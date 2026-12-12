@@ -1,4 +1,4 @@
-# Análisis de balances (módulo 3)
+# Módulo: análisis de balances
 
 Toma el último balance anual de cada acción de la cartera, le suma el precio de IOL y calcula ratios.
 Es **solo lectura**: no opera ni sugiere órdenes. Los colores del semáforo son referencias generales.
@@ -17,6 +17,37 @@ Es **solo lectura**: no opera ni sugiere órdenes. Los colores del semáforo son
 El MCP de IOL no da balances. yfinance y la CNV no se pudieron usar desde la sesión de Claude (la red solo
 dejaba pasar algunos sitios), así que para las empresas argentinas se usó el 20-F que presentan en EE.UU.
 Para una empresa que no cotiza afuera, la fuente es la CNV (Autopista de Información Financiera).
+
+## Página en la app: Análisis de balances
+
+![Análisis de balances](../img/balances.jpg)
+
+Toma el último balance anual de cada acción de la cartera (SEC EDGAR: 10-K para los CEDEARs, 20-F para GGAL, YPF y
+PAMP, que también cotizan como ADR) y le suma el precio de IOL. El bono AL30 no tiene balance y va aparte.
+
+- **Barra lateral:** elegís el snapshot o subís uno; cuánta diferencia aceptás entre el precio local y el del
+  exterior antes de avisar (15%) y a partir de cuántos meses un balance es viejo (15).
+- **Resumen:** dólar CCL implícito en IOL (AAPL / AAPLC), P/E de la cartera, empresas analizadas y avisos.
+- **Semáforo de ratios:** márgenes, ROE, ROA, pasivo / patrimonio, P/E y P/VL de cada empresa, en verde, amarillo
+  o rojo según referencias generales (no son una recomendación). Al pasar el mouse se ve la referencia.
+- **ROE contra P/E:** arriba a la izquierda están las empresas que ganan mucho y no cuestan caro.
+- **Márgenes:** de cada 100 que vende la empresa, cuánto le queda (bruto, operativo y neto).
+- **Control del precio:** compara el precio por acción que sale de IOL en pesos (con el CCL y el ratio del CEDEAR)
+  con la cotización en NYSE/NASDAQ. Una brecha grande dice que el ratio de conversión o el precio están mal.
+  Con los datos de hoy **YPFD da −90%** (el precio del simulador no coincide con el ADR), así que sus ratios de
+  precio no se califican y no entra en el P/E de la cartera.
+- **Detalle por empresa:** ingresos, resultado, patrimonio, capitalización, precio local y exterior, fuente con
+  link a EDGAR y avisos (balance viejo, balance en pesos con inflación, pasivo calculado, pérdidas).
+- **Bonos:** TIR, duration, paridad y próximo pago del AL30 (`get_fixed_income_analytics`), explicados en palabras.
+- **Fórmulas** en LaTeX (ver abajo).
+
+## Uso por consola
+
+```bash
+python -m balances.cli datos/balances/snapshot_2026-12-12_14h12.json
+```
+
+Para sacar un snapshot nuevo usá el prompt de [prompts/analisis_balances.md](../../prompts/analisis_balances.md).
 
 ## Fórmulas
 
