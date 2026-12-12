@@ -1,0 +1,4 @@
+# Windows necesita CRLF en .bat y .ps1; los .sh van con LF.
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh  text eol=lf

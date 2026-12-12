@@ -17,22 +17,52 @@ avisa y dice con qué herramienta validar.
 | Notificaciones | Avisos por WhatsApp o Telegram de lo que pide una acción | [notificaciones](docs/modulos/notificaciones.md) |
 | Operar con el agente | Pedirle órdenes a Claude con el MCP: manuales, recomendadas (con link a su sección) o en modo autónomo (apagado) | [operaciones](docs/modulos/operaciones.md) |
 
-## Correrlo en 5 minutos
+## Abrir la app en 3 pasos
 
-Hace falta Python 3.10 o más nuevo (probado con 3.12).
+| | Windows | Mac / Linux |
+|---|---|---|
+| 1. Instalar Python | [Python 3.12 **x64**](https://www.python.org/downloads/windows/) ("Windows installer (64-bit)"). En una compu ARM (Snapdragon) también va el **x64**, no el ARM64. | Python 3.10 o más nuevo (`python3 --version`). |
+| 2. Bajar el proyecto | `git clone` o *Code → Download ZIP* y descomprimir. | Igual. |
+| 3. Abrir la app | Doble clic en **`iniciar.bat`**. | `./iniciar.sh` en una terminal. |
+
+El script hace todo solo y te dice qué encontró:
+
+```mermaid
+flowchart LR
+    A[Busca Python x64<br/>3.10 o más nuevo] --> B[Crea o reusa .venv]
+    B --> C{¿Cambió<br/>requirements.txt?}
+    C -- sí --> D[pip install]
+    C -- no --> E
+    D --> E[Revisa .env<br/>y Claude Code]
+    E --> F[Abre Streamlit en<br/>localhost:8501]
+    F --> G[Abre el navegador]
+```
+
+- **La primera vez tarda unos minutos** (instala los paquetes). Después arranca en segundos.
+- **Para cerrar la app**, cerrá la ventana negra (o `Ctrl+C`).
+- **Acceso directo en el escritorio (Windows):** doble clic en `scripts\crear_acceso_directo.bat`.
+- **Sin `.env`**, el script crea uno vacío: la app anda igual y las notificaciones quedan en modo demo.
+- **Sin Claude Code**, la app anda con los snapshots del repo; *Operar con el agente* da el prompt para copiar.
+- La app escucha **solo en tu compu** (`localhost`): como puede mandar órdenes, no se abre a la red.
+- Si Windows muestra *"Windows protegió su PC"* (pasa con archivos bajados en ZIP): *Más información → Ejecutar de todas formas*.
+- Si algo se rompe: `iniciar.bat reinstalar` (o `./iniciar.sh reinstalar`) vuelve a instalar los paquetes.
+
+> **¿Por qué Python x64 en Windows ARM?** Streamlit necesita `pyarrow`, que no publica paquetes para Windows
+> ARM64. El Python x64 corre emulado sin problemas. Si `iniciar.bat` encuentra un `.venv` hecho con Python
+> ARM64, lo aparta (`.venv.viejo-…`) y crea uno nuevo con el x64.
+
+<details>
+<summary>A mano, sin los scripts</summary>
 
 ```bash
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip install -r requirements.txt
-.venv/bin/streamlit run app.py                   # Windows: .venv\Scripts\python -m streamlit run app.py
+.venv/bin/streamlit run app.py --server.address localhost   # Windows: .venv\Scripts\python -m streamlit run app.py --server.address localhost
 ```
 
-Se abre en el navegador en http://localhost:8501. Los snapshots del 12/12/2026 ya están en el repo, así que
-la app muestra datos sin configurar nada.
-
-> **Windows en ARM (Snapdragon, etc.):** usá el Python **x64** de python.org, no el ARM64.
-> Streamlit necesita `pyarrow`, que no publica paquetes para Windows ARM64 y no se puede compilar
-> sin herramientas extra. El Python x64 corre emulado sin problemas.
+Se abre en http://localhost:8501. Los snapshots del 12/12/2026 ya están en el repo, así que la app muestra
+datos sin configurar nada.
+</details>
 
 Tests:
 

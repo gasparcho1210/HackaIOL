@@ -66,6 +66,7 @@ MCP en solo lectura. El detalle está en [seguridad.md](seguridad.md).
 ## Estructura del repo
 
 ```
+iniciar.bat / iniciar.sh  abren la app con doble clic (Windows) o desde la terminal (Mac/Linux)
 app.py                  menú de la app (arma las páginas)
 paginas/resumen.py      página de inicio: resumen de la cartera
 paginas/liquidez.py     página del gestor de liquidez
@@ -79,7 +80,8 @@ balances/               ratios, controles de conversión y moneda, y CLI del an�
 resumen/                puntaje por tenencia (noticias + balance + precio) y alertas
 notificaciones/         alertas que piden una acción, destinatarios y preferencias, envío (Twilio / Meta / Telegram / demo), anti-spam y envío automático
 enviar_alertas.py       manda las alertas nuevas sin abrir la app (lo corre el Programador de tareas)
-scripts/                programar_alertas.ps1 y .bat: registran o quitan la tarea de Windows
+scripts/                iniciar.ps1 (lo usa iniciar.bat), crear_acceso_directo.bat, y programar_alertas.ps1 y .bat
+                        (registran o quitan la tarea de Windows)
 operaciones/            pedidos de orden, controles, recomendaciones, prompt para el agente y registro
 datos/                  snapshots (ver docs/snapshots.md)
 prompts/                prompts para sacar snapshots con Claude y para operar con el agente
@@ -110,7 +112,8 @@ Si una variable está en el entorno y en `.env`, gana la del entorno.
 
 | Comando | Qué hace | Doc |
 |---|---|---|
-| `streamlit run app.py` | Abre la app (6 páginas) | [README](../README.md) |
+| `iniciar.bat` / `./iniciar.sh` | Prepara el entorno y abre la app (6 páginas) en el navegador | [README](../README.md#abrir-la-app-en-3-pasos) |
+| `streamlit run app.py` | Abre la app a mano | [README](../README.md) |
 | `python -m liquidez.cli <snapshot>` | Propuesta del gestor por consola | [liquidez.md](modulos/liquidez.md#uso-por-consola) |
 | `python -m noticias.buscar <snapshot>` | Busca noticias candidatas (RSS + lista blanca + SEC) | [noticias.md](modulos/noticias.md) |
 | `python -m noticias.cli <snapshot>` | Puntajes y alertas del radar por consola | [noticias.md](modulos/noticias.md#uso) |
