@@ -43,7 +43,7 @@ de cuotaparte, y cuánto ganás en N días.
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q
-python -m liquidez.cli datos/snapshot_2026-12-12.json --monto 1000000 --reserva 0
+python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json --monto 1000000 --reserva 0
 ```
 
 ## Documentación

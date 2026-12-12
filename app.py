@@ -1,4 +1,4 @@
-"""Front del gestor de liquidez ociosa.
+"""Front del gestor de liquidez.
 
 Correr con:
     streamlit run app.py
@@ -19,7 +19,7 @@ from liquidez.rendimiento import ganancia, tna_de_serie
 DATOS = Path(__file__).parent / "datos"
 AZUL, VERDE, GRIS, ROJO = "#2563eb", "#16a34a", "#9ca3af", "#dc2626"
 
-st.set_page_config(page_title="Gestor de liquidez ociosa", page_icon="💸", layout="wide")
+st.set_page_config(page_title="Gestor de liquidez", page_icon="💸", layout="wide")
 
 
 def pesos(x: float) -> str:
@@ -33,6 +33,17 @@ def pct(x: float | None) -> str:
 # ---------- Datos ----------
 st.sidebar.header("1. Datos de IOL")
 snapshots = sorted(DATOS.glob("snapshot_*.json"), reverse=True)
+
+
+def etiqueta_snapshot(p: Path) -> str:
+    """snapshot_2026-12-12_12h23 -> '12/12/2026 12:23 hs'."""
+    fecha, _, hora = p.stem.removeprefix("snapshot_").partition("_")
+    try:
+        fecha = date.fromisoformat(fecha).strftime("%d/%m/%Y")
+    except ValueError:
+        pass
+    return f"{fecha} {hora.replace('h', ':')} hs" if hora else fecha
+
 def leer_snapshot(texto: str) -> tuple[dict, dict, float]:
     """Valida el snapshot y devuelve (snapshot, historias, saldo T0). Lanza ValueError si está mal."""
     try:
@@ -52,7 +63,7 @@ try:
     if subido:
         snap, historias, saldo_real = leer_snapshot(subido.getvalue().decode("utf-8"))
     elif snapshots:
-        elegido = st.sidebar.selectbox("Snapshot guardado", snapshots, format_func=lambda p: p.stem)
+        elegido = st.sidebar.selectbox("Snapshot guardado (fecha y hora)", snapshots, format_func=etiqueta_snapshot)
         snap, historias, saldo_real = leer_snapshot(elegido.read_text(encoding="utf-8"))
     else:
         st.error("No hay snapshots en datos/. Generá uno con el prompt de prompts/gestor_liquidez.md.")
@@ -97,8 +108,9 @@ def alcanzable(o) -> bool:
     return o.tipo != "caucion" or prop.monto >= minimo_caucion(o.dias)
 
 # ---------- Encabezado ----------
-st.title("💸 Gestor de liquidez ociosa")
-st.caption(f"Datos del MCP de IOL al {snap.get('fecha', '?')}. "
+st.title("💸 Gestor de liquidez")
+momento = " ".join(x for x in (snap.get("fecha"), f"{snap['hora']} hs" if snap.get("hora") else None) if x) or "?"
+st.caption(f"Datos del MCP de IOL del {momento} (hora de Buenos Aires). "
            "Este gestor **solo propone**: no ejecuta operaciones.")
 if snap.get("nota"):
     st.info(snap["nota"])

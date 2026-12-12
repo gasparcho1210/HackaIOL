@@ -1,7 +1,7 @@
 """Corre el gestor sobre un snapshot JSON de las herramientas del MCP de IOL.
 
 Uso:
-    python -m liquidez.cli datos/snapshot_2026-12-12.json [--monto 1000000] [--reserva 200000]
+    python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json [--monto 1000000] [--reserva 200000]
 """
 from __future__ import annotations
 

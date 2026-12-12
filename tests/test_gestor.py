@@ -3,7 +3,7 @@ from pathlib import Path
 
 from liquidez.gestor import Config, proponer
 
-SNAP = json.loads((Path(__file__).parent.parent / "datos" / "snapshot_2026-12-12.json").read_text())
+SNAP = json.loads((Path(__file__).parent.parent / "datos" / "snapshot_2026-12-12_12h23.json").read_text())
 HIST = {k: [tuple(x) for x in v] for k, v in SNAP["historias_fci"].items()}
 
 
