@@ -40,8 +40,9 @@ $$s_{precio} = \min\left(1,\ \max\left(-1,\ \frac{\Delta P_{30}}{0{,}10}\right)\
 ## Página en la app
 
 - **Alertas** con el motivo: puntaje total bajo en una tenencia que pesa, alerta del radar, caída fuerte de precio
-  o precio local que no coincide con el del exterior. Con los datos del 12/12: **NVDA** (−18% en 30 días),
-  **MELI** (alerta del radar por el impuesto digital de Brasil) e **YPFD** (precio dudoso).
+  o precio local que no coincide con el del exterior. Con los datos del 12/12 (radar de las 15:30): **NVDA**
+  (−18% en 30 días) e **YPFD** (precio dudoso). MELI ya no está en alerta: su noticia negativa más fuerte es de
+  un medio con paywall, que ahora pesa menos (ver [noticias.md](noticias.md)).
 - **Gráficos:** mapa de calor tenencia × fuente, aporte de cada tenencia al puntaje de la cartera y precios en base 100.
 - Links a la página de cada módulo para seguir el análisis.
 

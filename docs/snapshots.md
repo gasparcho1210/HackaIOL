@@ -45,6 +45,19 @@ Cada página lista sus snapshots del más nuevo al más viejo y abre el más nue
 > `positions: []`). El radar y el análisis de balances usan 8 activos reales (GGAL, YPFD, PAMP, AL30 y los CEDEARs MELI,
 > AAPL, NVDA y KO) con precios reales de `get_asset_quote` y cantidades inventadas. Las noticias son reales y tienen link.
 
+## Otros archivos en `datos/`
+
+Además de los snapshots, la app y los scripts guardan estos archivos. Todos están en `.gitignore`: quedan solo en
+tu máquina.
+
+| Archivo | Quién lo escribe | Contenido |
+|---|---|---|
+| `datos/noticias/candidatas_<fecha>_<hora>.json` | `python -m noticias.buscar` | Noticias candidatas y hechos de la SEC, antes de que Claude elija |
+| `datos/notificaciones/config.json` | Página de notificaciones | Destinatarios, canal y preferencias (el ejemplo del repo es `config.ejemplo.json`) |
+| `datos/notificaciones/enviadas*.json` | Página y `enviar_alertas.py` | Qué alerta se mandó y cuándo, con un hash del destinatario (anti-spam) |
+| `datos/notificaciones/automatico.json` y `envio_automatico.log` | `enviar_alertas.py` | Resumen de la última corrida y log (destinos tapados) |
+| `datos/operaciones/registro.jsonl` | Página de operaciones | Cada pedido al agente y su resultado |
+
 ## Cómo sacar un snapshot nuevo
 
 1. Abrí una sesión de Claude con el MCP de IOL. Para el radar y balances, que sea una **sesión nueva y en solo

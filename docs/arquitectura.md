@@ -86,6 +86,56 @@ tests/                  tests de todos los módulos
 .env.example            variables para el envío por WhatsApp y Telegram (copiar a .env)
 ```
 
+## Variables de entorno
+
+Ninguna es obligatoria: sin ellas, la app y los scripts corren con los snapshots del repo y el envío queda en
+modo demo. La plantilla es [`.env.example`](../.env.example). Las credenciales nunca van al repo (ver [seguridad.md](seguridad.md)).
+
+| Variable | Para qué | Dónde se lee | Doc |
+|---|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | Token del bot de Telegram | `.env` o entorno | [notificaciones.md](modulos/notificaciones.md#telegram) |
+| `TELEGRAM_MODO` | `demo` = no enviar aunque haya token | `.env` o entorno | idem |
+| `WHATSAPP_PROVEEDOR` | `twilio`, `meta` o `demo` (vacío = el que tenga credenciales) | `.env` o entorno | [notificaciones.md](modulos/notificaciones.md#whatsapp) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` | Envío por Twilio | `.env` o entorno | idem |
+| `META_WHATSAPP_TOKEN`, `META_PHONE_NUMBER_ID`, `META_API_VERSION` | Envío por la WhatsApp Cloud API de Meta | `.env` o entorno | idem |
+| `APP_URL` | Link al final de cada mensaje | `.env` o entorno | idem |
+| `FINNHUB_API_KEY`, `MARKETAUX_API_KEY` | Noticias con licencia (opcional) | **Solo entorno** | [noticias.md](modulos/noticias.md) |
+| `SEC_USER_AGENT` | Nombre y mail que pide la SEC para leer EDGAR | **Solo entorno** | idem |
+
+Si una variable está en el entorno y en `.env`, gana la del entorno.
+
+## Scripts
+
+| Comando | Qué hace | Doc |
+|---|---|---|
+| `streamlit run app.py` | Abre la app (6 páginas) | [README](../README.md) |
+| `python -m liquidez.cli <snapshot>` | Propuesta del gestor por consola | [liquidez.md](modulos/liquidez.md#uso-por-consola) |
+| `python -m noticias.buscar <snapshot>` | Busca noticias candidatas (RSS + lista blanca + SEC) | [noticias.md](modulos/noticias.md) |
+| `python -m noticias.cli <snapshot>` | Puntajes y alertas del radar por consola | [noticias.md](modulos/noticias.md#uso) |
+| `python -m balances.cli <snapshot>` | Ratios y controles por consola | [balances.md](modulos/balances.md#uso-por-consola) |
+| `python enviar_alertas.py` | Manda las alertas nuevas sin abrir la app | [notificaciones.md](modulos/notificaciones.md#envío-automático) |
+| `scripts/programar_alertas.ps1` / `.bat` | Programa o quita la tarea de Windows que corre `enviar_alertas.py` | idem |
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Los tests no usan la red: los RSS y las respuestas de las APIs salen de archivos en `tests/datos/`.
+
+| Archivo | Qué controla |
+|---|---|
+| `test_rendimiento.py`, `test_gestor.py`, `test_presentacion.py` | Fórmulas de TNA/TEA, regla de decisión del gestor y gráfico de ganancia (etiquetas y diferencia %) |
+| `test_radar.py` | Puntajes, peso por nivel y paywall, alertas, detector de prompt injection y que el radar no conozca herramientas de operación |
+| `test_fuentes.py` | Lista blanca (dominio exacto, rutas), duplicados, lectura segura de RSS y que las claves no aparezcan en errores |
+| `test_balances.py` | Ratios, pase de precio con CCL, brecha de precio y avisos |
+| `test_resumen.py` | Puntaje por tenencia y alertas del resumen |
+| `test_notificaciones.py` | Alertas, números E.164 y chats de Telegram, filtros, anti-spam, modo demo sin red y que no se filtren tokens |
+| `test_automatico.py` | `enviar_alertas.py`: sin config no manda, un error se reintenta, códigos de salida, log sin datos personales y archivos fuera de git |
+| `test_operaciones.py` | Controles del pedido, recomendaciones, modo autónomo y que ningún texto de noticias llegue al pedido |
+
 ## Cómo documentar un cambio
 
 Cada módulo tiene su archivo en `docs/modulos/<módulo>.md`. Un PR que cambia un módulo actualiza **solo** ese
