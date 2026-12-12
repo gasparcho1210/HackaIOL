@@ -91,7 +91,7 @@ def test_alertas_con_los_datos_de_hoy(alertas):
     por_evento = {a.evento for a in alertas}
     assert por_evento == {"resumen", "noticia_negativa", "liquidez", "evento_corporativo", "balance"}
     resumen = {a.ticker for a in alertas if a.evento == "resumen"}
-    assert resumen == {"MELI", "NVDA", "YPFD"}
+    assert resumen == {"NVDA", "YPFD"}   # MELI salió: su nota de Reuters tiene paywall y pesa menos
     liq = next(a for a in alertas if a.evento == "liquidez")
     assert liq.tipo_inversion == "fci_caucion" and "$10.000.000" in liq.titulo
     assert any(a.ticker == "KO" and a.evento == "evento_corporativo" for a in alertas)

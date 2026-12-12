@@ -27,6 +27,7 @@ class ConfigRadar:
     dias_agenda: int = 30              # eventos corporativos de los próximos N días
     solo_lista_blanca: bool = True     # las noticias de fuentes fuera de la lista no cuentan para el puntaje
     niveles_que_cuentan: tuple[int, ...] = (1, 2, 3)   # niveles de la lista blanca que suman al puntaje
+    factor_paywall: float | None = None   # p para medios con paywall; None = el de lista_blanca.json
 
 
 @dataclass
@@ -53,13 +54,14 @@ class Noticia:
     sospechosa: bool = False           # posible prompt injection en el texto
     dominio: str = ""
     nivel: int | None = None           # 1, 2 o 3 según la lista blanca; None = fuera de la lista
-    peso_nivel: float = 1.0            # w del nivel; fuera de la lista se usa el peso más bajo
+    peso_nivel: float = 1.0            # w del nivel (por p si hay paywall); fuera de la lista, el peso más bajo
+    paywall: bool = False              # el medio cobra por la nota: solo se leyó título y resumen
     en_lista_blanca: bool = True       # la fuente está en noticias/lista_blanca.json
     otras_fuentes: list[str] = field(default_factory=list)
     cuenta: bool = True                # suma al puntaje (no es sospechosa y, si se pide, está en la lista)
     edad_dias: int = 0
     factor_tiempo: float = 1.0
-    senal: float = 0.0                 # s_i * f_i * w_nivel
+    senal: float = 0.0                 # s_i * f_i * w_nivel * (p si hay paywall)
 
     @property
     def revisar(self) -> bool:
@@ -276,7 +278,9 @@ def armar_radar(snap: dict, cfg: ConfigRadar | None = None, lista_blanca: dict |
         dominio = host_de(n.get("dominio") or n.get("url", ""))
         fuente: Fuente | None = fuente_de_item(n, lista_blanca)
         en_lista = fuente is not None
-        peso_nivel = fuente.peso if fuente else peso_fuera
+        if cfg.factor_paywall is not None and not 0 < cfg.factor_paywall <= 1:
+            raise ValueError("factor_paywall tiene que estar entre 0 y 1")
+        peso_nivel = fuente.peso_efectivo(cfg.factor_paywall) if fuente else peso_fuera
         nivel_ok = fuente.nivel in cfg.niveles_que_cuentan if fuente else not cfg.solo_lista_blanca
         sospechosa = es_sospechosa(texto)
         noticias.append(Noticia(
@@ -287,6 +291,7 @@ def armar_radar(snap: dict, cfg: ConfigRadar | None = None, lista_blanca: dict |
             edad_dias=max(0, edad), factor_tiempo=f,
             senal=senal_base(n["impacto"], n["intensidad"]) * f * peso_nivel,
             dominio=dominio, nivel=fuente.nivel if fuente else None, peso_nivel=peso_nivel,
+            paywall=bool(fuente and fuente.paywall),
             en_lista_blanca=en_lista, otras_fuentes=list(n.get("otras_fuentes") or []),
             cuenta=not sospechosa and nivel_ok,
         ))

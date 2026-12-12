@@ -37,6 +37,12 @@ Clarín, El Cronista) **ya no entran**: mezclan noticia con opinión política.
 | **N2** | Agencias y prensa financiera: cuentan el hecho con poca opinión | Reuters, Bloomberg, Bloomberg Línea, Dow Jones, AP, FT, WSJ, Nikkei Asia, Barron's | 0,8 |
 | **N3** | Plataformas de inversión y brókers: agregan análisis | Yahoo Finance, Nasdaq, Investing.com, TradingView, Seeking Alpha, MarketWatch, Morningstar, IBKR, IOL, PPI, Balanz, Rava, IEB | 0,5 |
 
+**Medios con paywall.** Bloomberg, FT, WSJ, Barron's, Dow Jones, Nikkei Asia, Reuters, Seeking Alpha y
+MarketWatch cobran por la nota completa (en Reuters y MarketWatch, después de unas notas gratis). De esos
+medios el radar solo lee el título y el resumen, así que su peso de nivel se multiplica por un factor
+$p = 0{,}7$ (`factor_paywall` en la lista, o el control de la barra lateral). Por ejemplo, Bloomberg pesa
+$0{,}8 \times 0{,}7 = 0{,}56$, un poco más que Yahoo Finance (0,5). Cada medio se marca con `"paywall": true`.
+
 El nivel 3 pesa la mitad porque los análisis de brókers y plataformas suelen ser optimistas (sesgo
 *constructivo*). Todo se edita en [`lista_blanca.json`](../../noticias/lista_blanca.json).
 
@@ -76,7 +82,7 @@ flowchart LR
 | 2. Fuentes | RSS de Yahoo Finance, Nasdaq y Google Noticias; Finnhub y Marketaux con clave; 8-K / 6-K de la SEC. | `url_yahoo`, `url_nasdaq`, `url_google_news`, `url_finnhub`, `url_marketaux`, `url_sec` |
 | 3. Dominio | El dominio tiene que ser **exacto o un subdominio**: `es.finance.yahoo.com` pasa, `finance.yahoo.com.falso.ru` no. Si hay dos dominios posibles, gana el más largo. | `en_lista_blanca` |
 | 4. Ruta | Seeking Alpha solo pasa con `/news/` o transcripciones de balances; MarketWatch solo con `/bulletins/`; TradingView solo con `/news/`. En Bloomberg y WSJ se saca `/opinion`. Si no se ve la ruta (link de Google Noticias), las fuentes con ruta obligatoria no pasan. | `solo_rutas`, `excluir_rutas` |
-| 5. Duplicados | La misma noticia en varios medios cuenta una vez. **Gana la de mejor nivel** (N1 antes que N3) y, entre iguales, la que salió primero. El resto queda en `otras_fuentes`. | `filtrar_y_deduplicar` |
+| 5. Duplicados | La misma noticia en varios medios cuenta una vez. **Gana la de mejor nivel** (N1 antes que N3); a igual nivel, la que **no tiene paywall**; y después, la que salió primero. El resto queda en `otras_fuentes`. | `filtrar_y_deduplicar` |
 | 6. Clasificación | Claude elige las relevantes y les pone impacto, intensidad y resumen. | [prompt](../../prompts/radar_noticias.md) |
 
 **Cuándo dos notas son la misma.** Se comparan las palabras de los títulos, sin acentos, sin palabras vacías
@@ -146,13 +152,26 @@ $$f_i = 2^{-\,\text{edad}_i / T_{1/2}}$$
 Peso del nivel de la fuente ($w_1 = 1$, $w_2 = 0{,}8$, $w_3 = 0{,}5$). Una fuente fuera de la lista, si elegís
 contarla, usa el peso más bajo:
 
-$$s_i' = s_i \cdot f_i \cdot w_{\text{nivel}(i)}$$
+$$s_i' = s_i \cdot f_i \cdot w_{\text{nivel}(i)} \cdot p_i, \qquad
+p_i = \begin{cases} p = 0{,}7 & \text{si el medio tiene paywall} \\ 1 & \text{si no} \end{cases}$$
 
 Puntaje del activo $t$, limitado a $[-1, 1]$:
 
 $$S_t = \min\left(1,\ \max\left(-1,\ \sum_{i \in t} s_i'\right)\right)$$
 
-Ejemplo: la misma noticia negativa fuerte, de hoy, vale $-1$ si sale en la SEC, $-0{,}8$ en Reuters y $-0{,}5$ en Yahoo Finance.
+Ejemplo: la misma noticia negativa fuerte, de hoy, vale $-1$ en la SEC, $-0{,}8$ en AP, $-0{,}56$ en Bloomberg
+(paywall) y $-0{,}5$ en Yahoo Finance.
+
+| Fuente | Nivel | $w$ | Paywall | Peso final |
+|---|---|---|---|---|
+| SEC, Business Wire | 1 | 1,0 | No | 1,0 |
+| AP, Bloomberg Línea | 2 | 0,8 | No | 0,8 |
+| Reuters, Bloomberg, FT, WSJ | 2 | 0,8 | Sí | 0,56 |
+| Yahoo Finance, Nasdaq | 3 | 0,5 | No | 0,5 |
+| Seeking Alpha, MarketWatch | 3 | 0,5 | Sí | 0,35 |
+
+**Efecto en los datos de hoy:** MELI sale de alerta. Su noticia negativa más fuerte es de Reuters (paywall):
+pasó de $-0{,}44$ a $-0{,}31$, por encima del umbral de $-0{,}4$.
 
 Impacto en la cartera ($w_t$ = valuación del activo / valuación de todas las posiciones, sin el efectivo)
 e índice de la cartera:

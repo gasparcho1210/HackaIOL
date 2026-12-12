@@ -151,7 +151,9 @@ def test_snapshot_de_ejemplo():
     assert all(n.en_lista_blanca and n.cuenta for n in r.noticias)
     assert {n.nivel for n in r.noticias} == {1, 2, 3}
     assert all(n.oficial == (n.nivel == 1) for n in r.noticias)
-    assert r.activos[0].ticker == "MELI" and r.activos[0].alerta
+    assert r.activos[0].ticker == "MELI"
+    assert not r.activos[0].alerta   # la nota de Reuters (paywall) pesa 0,8 x 0,7: MELI queda en -0,31
+    assert sum(n.paywall for n in r.noticias) == 6
     assert r.activos[-1].ticker == "YPFD"
     assert [e.ticker for e in r.agenda] == ["KO"]
     assert {h.tipo for h in r.hechos} == {"8-K", "6-K"} and r.hechos[0].fecha >= r.hechos[-1].fecha
@@ -195,11 +197,24 @@ def test_dominio_explicito_gana_al_del_link():
 
 def test_peso_por_nivel():
     """s_i' = s_i * f_i * w_nivel: la misma noticia pesa 1 en la SEC, 0,8 en Reuters y 0,5 en Yahoo Finance."""
-    for dominio, nivel, peso in [("sec.gov", 1, 1.0), ("reuters.com", 2, 0.8), ("finance.yahoo.com", 3, 0.5)]:
+    for dominio, nivel, peso in [("sec.gov", 1, 1.0), ("apnews.com", 2, 0.8), ("finance.yahoo.com", 3, 0.5)]:
         r = armar_radar(_snap([_nota(dominio=dominio)]))
         n = r.noticias[0]
         assert (n.nivel, n.peso_nivel, n.oficial) == (nivel, peso, nivel == 1)
         assert n.senal == pytest.approx(-peso) and r.activos[0].puntaje == pytest.approx(-peso)
+
+
+def test_paywall_pesa_menos():
+    """s_i' = s_i * f_i * w_nivel * p: Bloomberg (N2 con paywall) vale 0,8 x 0,7 = 0,56."""
+    r = armar_radar(_snap([_nota(dominio="bloomberg.com")]))
+    n = r.noticias[0]
+    assert n.paywall and n.peso_nivel == pytest.approx(0.56) and r.activos[0].puntaje == pytest.approx(-0.56)
+    r = armar_radar(_snap([_nota(dominio="bloomberg.com")]), ConfigRadar(factor_paywall=1.0))
+    assert r.activos[0].puntaje == pytest.approx(-0.8)
+    r = armar_radar(_snap([_nota(dominio="bloomberglinea.com")]), ConfigRadar(factor_paywall=0.3))
+    assert not r.noticias[0].paywall and r.activos[0].puntaje == pytest.approx(-0.8)
+    with pytest.raises(ValueError):
+        armar_radar(_snap([_nota()]), ConfigRadar(factor_paywall=0))
 
 
 def test_elegir_niveles_que_cuentan():
