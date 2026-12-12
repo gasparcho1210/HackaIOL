@@ -1,0 +1,486 @@
+{
+ "fecha": "2026-12-12",
+ "hora": "14:26",
+ "nota": "Cartera de EJEMPLO (la cuenta de IOL no tiene posiciones): tickers y precios reales de IOL, cantidades inventadas. Noticias buscadas automáticamente por RSS (Google Noticias y SEC) y filtradas por la lista blanca de noticias/lista_blanca.json. De 724 notas leídas quedaron 139 de fuentes de la lista; se sacaron duplicados y Claude eligió y clasificó las 22 más relevantes, leyendo el título (no el artículo completo).",
+ "busqueda": {
+  "metodo": "RSS de Google Noticias por ticker (últimos 30 días) + 8-K de la SEC para CEDEARs",
+  "leidas": 724,
+  "fuera_de_lista": 585,
+  "en_lista": 139,
+  "duplicadas": 10,
+  "candidatas": 129,
+  "elegidas": 22
+ },
+ "cartera": [
+  {
+   "ticker": "GGAL",
+   "descripcion": "Grupo Financiero Galicia",
+   "tipo": "accion",
+   "mercado": "BCBA",
+   "cantidad": 300,
+   "precio": 4930.82
+  },
+  {
+   "ticker": "YPFD",
+   "descripcion": "YPF",
+   "tipo": "accion",
+   "mercado": "BCBA",
+   "cantidad": 250,
+   "precio": 5799.86
+  },
+  {
+   "ticker": "PAMP",
+   "descripcion": "Pampa Energía",
+   "tipo": "accion",
+   "mercado": "BCBA",
+   "cantidad": 200,
+   "precio": 4447.43
+  },
+  {
+   "ticker": "AL30",
+   "descripcion": "Bonar 2030 (ley local)",
+   "tipo": "bono",
+   "mercado": "BCBA",
+   "cantidad": 2000,
+   "precio": 844.4629
+  },
+  {
+   "ticker": "MELI",
+   "descripcion": "MercadoLibre (CEDEAR)",
+   "tipo": "cedear",
+   "mercado": "BCBA",
+   "cantidad": 60,
+   "precio": 21248.32
+  },
+  {
+   "ticker": "AAPL",
+   "descripcion": "Apple (CEDEAR)",
+   "tipo": "cedear",
+   "mercado": "BCBA",
+   "cantidad": 40,
+   "precio": 29600.46
+  },
+  {
+   "ticker": "NVDA",
+   "descripcion": "Nvidia (CEDEAR)",
+   "tipo": "cedear",
+   "mercado": "BCBA",
+   "cantidad": 120,
+   "precio": 9468.45
+  },
+  {
+   "ticker": "KO",
+   "descripcion": "Coca-Cola (CEDEAR)",
+   "tipo": "cedear",
+   "mercado": "BCBA",
+   "cantidad": 25,
+   "precio": 32637.9
+  }
+ ],
+ "get_next_corporate_events": {
+  "GGAL": {
+   "next_ex_date": null,
+   "next_payment_date": null
+  },
+  "YPFD": {
+   "next_ex_date": null,
+   "next_payment_date": null
+  },
+  "PAMP": {
+   "next_ex_date": null,
+   "next_payment_date": null
+  },
+  "AL30": {
+   "next_ex_date": null,
+   "next_payment_date": null
+  },
+  "MELI": {
+   "next_ex_date": null,
+   "next_payment_date": null
+  },
+  "AAPL": {
+   "next_ex_date": null,
+   "next_payment_date": null
+  },
+  "NVDA": {
+   "next_ex_date": null,
+   "next_payment_date": null
+  },
+  "KO": {
+   "next_ex_date": null,
+   "next_payment_date": null
+  }
+ },
+ "eventos_web": [
+  {
+   "ticker": "KO",
+   "tipo": "dividendo",
+   "fecha": "2026-12-15",
+   "detalle": "Pago del dividendo trimestral de USD 0,53 por acción (registro 01/12). El MCP no lo tiene cargado.",
+   "fuente": "Coca-Cola (comunicado oficial)",
+   "url": "https://investors.coca-colacompany.com/news-events/press-releases/detail/1174"
+  }
+ ],
+ "noticias": [
+  {
+   "tickers": [
+    "NVDA"
+   ],
+   "fecha": "2026-12-12",
+   "fuente": "Bloomberg",
+   "dominio": "bloomberg.com",
+   "oficial": false,
+   "titulo": "Huang Is Turning Nvidia Into World’s Gatekeeper of AI Computing",
+   "resumen": "Análisis: Nvidia gana control sobre el acceso al cómputo de IA. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxOUUVfS2p5a2gxS3BfNjFlUFlNVVY0RUdfVEZqR1dFT1lSWS1YNDdPMXNNazJ6MkpHeHdwd0VLYlV1T2NVQzluLTRWUlQzdGQtcGl2OWJuQzlsMU5pLU1SWV9UOHh5WlFFdDg3XzlGNGlCek5zM3JjYnVQVGoybFhWVGRWTXIxcVJjQnVrUDdpMU5pbmJIaHhGbmJ3RDM5dEN2a3dWYmRjVXlFRUR1R2lYQ1NNa00?oc=5",
+   "impacto": "positivo",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "AL30"
+   ],
+   "fecha": "2026-12-11",
+   "fuente": "Ámbito",
+   "dominio": "ambito.com",
+   "oficial": false,
+   "titulo": "Cayeron los bonos y el riesgo país superó los 920 puntos, pero los ADRs cerraron con mayoría de subas",
+   "resumen": "Los bonos bajaron y el riesgo país volvió arriba de 920 puntos. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPZVZhYTE3QVlUU25obnV2N2dnLUxkVlJvUVhVOWpWS0NhU3Z0YmNWVkQ5QVFvQjd4dWtRa2dfSFg3Uzg5UEJsV01GUlZ3aUZoUFNBUTBIZW1oaHVKeUx6MHU2ZnAySUozN1R2eUdDRU9WQXhsNFJKVDZVYlllaERfZkhZenpwRWlDcjFCbEJ4VTdkcm5uR2ZtUy1WYzgtdFY0TXd0MUItci15bG5zSjhTMlZiRdIBuAFBVV95cUxPUmJsUUtrTHRiTnZwTDJOTEh6VUp3RFZwdEMwcXV1blgzdjRXcHgtdVVWS0xyYTJWeG91UHFRakpnRTRMbE4wT1MtUzA3SDRTaGhmS2ZXMTNvSkJxeVhldk5ZTEx2eGNEZUVuQ2NaWmxkOUV3aU00OHRwQWttMDhtWktjQlBjeHNlUjE3UzBtWm1LZ3BHYzREdVZoYzQyU0ItYjJRQ1NFTGdWMXN4ZVFtMndKWk5vWVFs?oc=5",
+   "impacto": "negativo",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "AL30"
+   ],
+   "fecha": "2026-12-10",
+   "fuente": "Ámbito",
+   "dominio": "ambito.com",
+   "oficial": false,
+   "titulo": "Riesgo país: Citi Research advirtió sobre el \"error estratégico\" del Gobierno al dejar pasar una ventana clave",
+   "resumen": "Citi critica al Gobierno por no aprovechar una ventana para bajar el riesgo país. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMi2gFBVV95cUxNTW0zdzFlZFVDMHJDMXpBYkJ1NWc2ZFkzbm1XekF1d081c1J3R3JfSTMwZzMyWndvOUkxOGRmYlA2OUVwUGV5QjBZRE5IZ3p1RHhuVGJMUlF4WTlUMmZpdEdWdXBJZV9mWDk3VlZQbTR2VmkzUXFTdU9JZWxOMFljWUZYZFFRTnNkdmJzYXZWWTdBTW9PYkFPVXhrRjJXX3RHTGlQMHZDdDFqSXpiUlR5aW5MX1RIZmF3Vk55R1B5QlhqVngzZTNVd3MxcGM1djhYVC1QNjdiRTYwUdIB3wFBVV95cUxOdVdOTzJjTU1LU0E2VGNrRlA0RThwRE5JaGtxdFk2bWZlMFUzMTRsQVd2UlZESWo4eUZkOEJ3eVBhQWkyZktpQ3l4YThESEtQZEk1YTh2Y1A1UUJnSkhJdXp1QWZuSElXcTM1ZmVVN1VOQU1lVmp2WmhLaksyb2g4WWRVeHdRUEtLM2pTQ0FhLUFwaWFEZzNxeHgxdDdDQkhoOVhyNk9sZEVQZDZlNV9HRlJfOFVzQmZobGRGSUJRQ2tMNnE4VGwwTW94TS1Lek5JMzdxS0ZIQ1dpM2JZOFdV?oc=5",
+   "impacto": "negativo",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "PAMP"
+   ],
+   "fecha": "2026-12-10",
+   "fuente": "Infobae",
+   "dominio": "infobae.com",
+   "oficial": false,
+   "titulo": "Pampa Energía construirá un data center para IA en la Patagonia: la inversión rondaría los USD 10.000 millones",
+   "resumen": "Pampa invertiría unos USD 10.000 millones en un data center para IA en la Patagonia. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMi6AFBVV95cUxNNUM3RU5KWHZtcU1xbVdBTWx1VmpERGR6ejdDaERfMzQ2YktLTDJSdjZUTnJOdWxYS1BLZUJCNHRxenp5dnY3RDM4aXpzd1BrR1RTLXp0NUwtZ2ZoLWM0Z2VrVlEwLXB1eXZZbGpUMzdFSUhQNk5oeVE0V0hxTm04REh5M2U2S1pOS2lhMUFobmVFRmhjaVJYMkhPVFZaSUhtV3d3UDBBVVhidVNaOHJNalBJQVp0UTVfX0VEU0VRNFhrZ0NvS0JKUjYxSmdBLXlQcUJkN1hUTVhwWU1lUEcxa0NDNTZDejV00gGDAkFVX3lxTE16emVmU29yS0hUMkRkQ0VOZC1Wc1JaZlhzcm96Q0tBQWxveUZpYUVDdHVoQ1owVGdUWnNOWVJMSkNPeVVtTzNORXFyWTk0WF8xN3FWRF8wX3dLQXBVakVnQjVFWTRHbndOMTd5TnFmc1FTU2VYRnV2bXd5dGo3RFIway1faHJTblJuOG9KQl9PTFRsOVRSOHJlc0k5M1AzckxQcFpLUWZuTm4yZ3RQUWlfMEVDa256M3NXNDd3VV9QckpJZ0ZLVmtnUFlhVDRGQmxZRnluOHgydWtWNzR3YjVfdmt4Z2pIdTVZeExsNFd1bU1JQnROQ2FsWTR5VVFMeUh6SUk?oc=5",
+   "impacto": "positivo",
+   "intensidad": 2,
+   "otras_fuentes": [
+    "iProfesional",
+    "La Nación",
+    "Clarín",
+    "Bloomberg Línea"
+   ]
+  },
+  {
+   "tickers": [
+    "YPFD"
+   ],
+   "fecha": "2026-12-10",
+   "fuente": "El Cronista",
+   "dominio": "cronista.com",
+   "oficial": false,
+   "titulo": "El próximo gran negocio de YPF: la apuesta de Marín para capitalizar el boom de los data centers en Argentina",
+   "resumen": "YPF busca vender energía a data centers en Argentina. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMi5wFBVV95cUxNaUh2U09XYVZ0OHVvX05EX3RNMDZXSVVuZjlncnFoUHRPTFo1ZXpXRzcyVkxwQ0w0VHBsOTN1N2xJU2JpU3ZIUmkzdnlFYVQyMDVfUkdSWnlKT29sQjgtQXExZThLV3A5N2dHUFppbC01UFlHeklPX3ZKYTlFNWlsVk5TTlRTR2tkSXNjRTJkWFA2THg5S1lHRUwtY0xtV09aMzlqT1JBYXVPWEJQWnlhN21mc1pYeEoxUXoxSmZIN00tQ1NtU0FmbkM5YUZzaXd1Ri0tME1MMklEWGRqeWx2cjZ1ZzVMVjDSAYICQVVfeXFMTXctZl9jSWxPclluZzloVmJzWjkwSFhFUk9rdDdSdGlrR1plVVhZeE1QY2ViT1h4bkZvaEZfdWFzcTduX2s0VC1pWnhXWGZncFBCcWFXZXlTMU9TMzRwakxkMFZ3ZnQ4M1U2SzJ6Wi1UOTdOQ3FZbmh4UVFWRFNBM2lNa0VJdlhkZjV4aWtnNEc1QWVsM0d1ano1RU8yZUJ1d096VWpSS1MxdFE0RzgxQ2QzTUctMk1VaHZDX25VcU52MnV6MFFsZklIMFpIY0wzWUVPUVdsaUZtWmViYkw4bUFNVmhiYXZDWnp3ZU1icVlndHF3bzZNdUtHQnRnYjVaeGVR?oc=5",
+   "impacto": "positivo",
+   "intensidad": 1,
+   "otras_fuentes": [
+    "Infobae",
+    "La Nación"
+   ]
+  },
+  {
+   "tickers": [
+    "KO"
+   ],
+   "fecha": "2026-12-09",
+   "fuente": "Coca-Cola (inversores)",
+   "dominio": "investors.coca-colacompany.com",
+   "oficial": true,
+   "titulo": "Howard G. Buffett to Rejoin Board of Directors of The Coca-Cola Company",
+   "resumen": "Howard G. Buffett vuelve al directorio de Coca-Cola. Comunicado oficial.",
+   "url": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxPUHdiaU54X1NsdWVNVjE1T0c4OUtWcldxbElaU2ZCZEFKWTByRG5RdFdLNUptT1k3U1gwZ1hXcmd0QkFqaDM3ZEwyU2ZBTVlwaGNhOGpfNldDdUdyOUlabzFicFVuQ2dnZ0xVa2d1WkJMUWV5Z0FOMmZlZjZKZ19RV3FKM2REWWtac21IakI1cE8tNW5FY3JKdUFMVVIxemluYTFISjREclo2YU9ZalppMVIyTzJZbVVKR0tzb3dNZjcyOHh1bEFxVGZtcWZHZ3VVMmZVSF92UF9xNUNJTVZGSnBR?oc=5",
+   "impacto": "neutro",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "NVDA"
+   ],
+   "fecha": "2026-12-09",
+   "fuente": "SEC",
+   "dominio": "sec.gov",
+   "oficial": true,
+   "titulo": "8-K: Item 5.02: Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers: Compensatory Arrangements of Certain Officers",
+   "resumen": "Hecho relevante (8-K) por cambios en directores o directivos. El detalle está en el documento de la SEC.",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000100/0001045810-26-000100-index.htm",
+   "impacto": "neutro",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "AL30"
+   ],
+   "fecha": "2026-12-08",
+   "fuente": "Infobae",
+   "dominio": "infobae.com",
+   "oficial": false,
+   "titulo": "Cae el riesgo país y perfora la barrera de los 900 puntos tras los dichos de Milei sobre una posible recompra de bonos soberanos",
+   "resumen": "Milei habló de recomprar bonos soberanos y el riesgo país bajó de 900 puntos. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMiywFBVV95cUxPMkt1ODdWRGNVSEl5M3ZwWkw0MmVUbnd1SHZNdnlybUlJYXFZWkc2VGhXU2ZZR0ZPeEh2SEZwMUR6SkNKRDh6Wnk5VmF4cktMR1pmVWhkeG1SRWxVdG9pZkFvVkpaYnBEMHh3eW9HeEhQSEpkUEhlR0Y0eFZzM1F4VjFRLS1zcC0tNWY0U0I5SDJEYmxZNWltenlaNWZjaXA3VFFSVFBSLXJVbmlrbm12ZGs2NWVsNGVuQl9KNEVwTWtsZUpvckxUaUlGWdIB5gFBVV95cUxQQUhNTXBpNF9sVVVaNlhTRTRFcWIyMVBhOFZKUUZ0ZlNqODBsSW5pTE1iU1FkLTFWZVhVNXZXU29oYlhCUXVGSnFaU05Id2NFVjhYb0tpM25UU1dLSTNldUZfeHdHdEoyMVJPVlVVd0Q1ZDNVN01PM1VXeWFVWUxsSloyejlzUEpvclJLTGtjMFBZNmpudjMzWXJ5SXdjS19pT2cwX3V6SzljaXYzVE4yQlJwT3lRY0Z3Y0YzUDFFbDBBVERNUU5IQWwzTkxtclFzb3VyTE5xYkpiQWVoMHk5VkF2c0tqQQ?oc=5",
+   "impacto": "positivo",
+   "intensidad": 2,
+   "otras_fuentes": [
+    "Bloomberg Línea"
+   ]
+  },
+  {
+   "tickers": [
+    "MELI"
+   ],
+   "fecha": "2026-12-08",
+   "fuente": "Reuters",
+   "dominio": "reuters.com",
+   "oficial": false,
+   "titulo": "MercadoLibre says Brazil digital tax bill could force review of 2027 investment, hiring plans",
+   "resumen": "MercadoLibre dice que un proyecto de impuesto digital en Brasil la puede obligar a revisar inversiones y contrataciones de 2027. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxQWHVNREJGSV9VRllvQnRCQm5MT1FieE5ySE1uY0NwazNKVTVvR3kxQ2pBMkoxWXZwaUlhR0tNR2lnMEY1QXBzQWxlUFlROFMwanlGbndKd0Rib3BCclRDcllQVlFsdG9hWlJKNHZsdjllUFhoa003RXhDQ0E2NjBmTTY3MW03aWFpeE1hN1dmcmJiUVFweU9XWTRKTHpSSWdyNTVXN25rREJjRTIxVG9JZFZCUmFiVS1fSmRXOTNKbl9qNUJLWXVPa2Zn?oc=5",
+   "impacto": "negativo",
+   "intensidad": 2,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "AAPL"
+   ],
+   "fecha": "2026-12-08",
+   "fuente": "MarketWatch",
+   "dominio": "marketwatch.com",
+   "oficial": false,
+   "titulo": "How Apple’s stock earned the title of ‘super’ staple within your portfolio, according to an analyst",
+   "resumen": "Un analista ve a Apple como una acción defensiva 'súper básica' para la cartera. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMi1AFBVV95cUxPUHY0aHpZWWFZb3J5SDZQMl80NGxuejVxcVVDTFM0LW9LV0dwb0ktdVpxcnlLRzVTRnVFMzl6cXphVkt3bGNCZVhrWjRyRjRlSklrcWdHQk9adUZUVEFRdU9KN2VUUmJHM3JEM1ZwUDNxWHdocWhZemY3c20xMHNQZnEwUHhzczVsNnhWSEF0SXJjUllRdmZCeEVxZ2lXUUVRYi1OQ2pjV2ZRTnBZMkIzNlFIRzJvby1xT0M1Z3BnUmw2ZTZ2bVBQX0lyWmFWeHZzMTRxeg?oc=5",
+   "impacto": "positivo",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "AAPL"
+   ],
+   "fecha": "2026-12-07",
+   "fuente": "Barron's",
+   "dominio": "barrons.com",
+   "oficial": false,
+   "titulo": "Apple Stock Is Expensive. Don’t Sell It.",
+   "resumen": "Opinión: la acción está cara, pero no conviene venderla. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5rVDl2NkpGNXZSQXZubWk0S1p3SnB2VzN6T0NEYXFTSEhuR0R6WEZCRV85YUxadTJhVzdUWmItRW8wZE10LTc5N1ZQdmx1V0xVOV9wc0JTUmJSZ2hndFpTNlhNTEhlY3NLdl9QM05aS0QzUXVob2ExNHRBT1lPdw?oc=5",
+   "impacto": "neutro",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "KO"
+   ],
+   "fecha": "2026-12-04",
+   "fuente": "Reuters",
+   "dominio": "reuters.com",
+   "oficial": false,
+   "titulo": "Johnny Cash estate drops lawsuit against Coca-Cola over soundalike ad",
+   "resumen": "Los herederos de Johnny Cash retiraron la demanda contra Coca-Cola por un aviso. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxOQjJQbFZYVUlISnFVcl9ySDQ3TmhnN3JxNmdscVY3eTVIZTdHZ01PeVJSWXdobk12MlJpbXNEcUc3dXlJa0JNcGd6RzdUZVBEejhYZVZJMzBSWnAxS042aE01VzVaQnk0QTEydFphRnZ1eXpJMG9UUmpGRnBnX2R4Q1FsNG5LYVdJVHBKWW1yOUVTYldwakxmd1hvUllRSGNGdmREVUxDRl9XWjQtUVJTcXBnOUZhbG0zMmRxUVVhWXVMaG8?oc=5",
+   "impacto": "positivo",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "PAMP"
+   ],
+   "fecha": "2026-12-04",
+   "fuente": "Bloomberg Línea",
+   "dominio": "bloomberglinea.com",
+   "oficial": false,
+   "titulo": "Pampa Energía encamina un acuerdo para construir una planta de fertilizantes por US$2.700 millones",
+   "resumen": "Pampa avanza con una planta de fertilizantes de unos USD 2.700 millones. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMi5wFBVV95cUxPSlZudlZtWl9jRE1ucF9MbFZDOW5EOFY5THN3dGJwU09URWM4X1NHMkd0UWlyUDBTMVhSUkdrM0QwTzdkMFhES2k3WFBBajNRRVlDQ29ONzZGS2NIMHVmMkZKT1d3bWNFSlZKeUk0c01fUDdLcm5jdnlIdXM2SWx0TmpWaUVWT3gtUElJZXRYa3BrVmZvNU9SNVRmdTVMOFVTTXFQaEY2eFFWSVhUZDZad2kwRVM1cVF4YUhELWxNcGZhV1RuX0xoVGpMdWtqOWY4RWtiaC1zVC1KSHhqZnoyREtDd1gxUWPSAfsBQVVfeXFMUEVac0JRM2dTTTFwN0x6X3pBeXBybXZjazJwTlJ0eTIyc0lVNHRVWEFQdktQOS02SEU1NTQ1TWhkOHpJeUxySnVtQkxTNTQybTI1THRQbzBZVzFGOF9xWkZEbkNfMzdOa2NUYmdyRkthRm9wZjA1eWs4VjNTX0prLV9NVFVtY3RGaXRMUkdITzgxeFFnSlAtRlNxdHhld01EY2RkTE5ONTlNUmN6OXJsdzY1RWo1VnhZck5zOEJ3RExhSkpfN3plREo0YmhYQkJNeG8tUnlnS1VDeEVPUG0wV1Bxbk16TFdPRGZnaldUbXBJMnBtMzZQa0pnR1U?oc=5",
+   "impacto": "positivo",
+   "intensidad": 1,
+   "otras_fuentes": [
+    "Infobae"
+   ]
+  },
+  {
+   "tickers": [
+    "YPFD"
+   ],
+   "fecha": "2026-12-03",
+   "fuente": "Bloomberg Línea",
+   "dominio": "bloomberglinea.com",
+   "oficial": false,
+   "titulo": "YPF cierra crédito internacional récord por US$1.700 millones",
+   "resumen": "YPF consiguió un préstamo de 12 bancos internacionales por USD 1.700 millones. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxOeHpnSHNYZlhhby1VVDIzUFUyWDlPM3p0ZVp2N1FxZmpwRTBuTjVLU1habWVqMGxTX2dkVUJRWklxT01DUTRyaDVZWFlDT2Rhamhqak9MU2lpSGhOc3RRSXZnSUlMcXlhZkxoWEpLU2tLcEd1WGxzSVNEeVp0U2NOWjJ0c1ZvNl9sMHI1ankzTU5PSEk1Nkc5WEMyWVBGN3p2cHBuTC1iOWxEdktGbWgyRThHVG5CZ9IBygFBVV95cUxOR2tPWVV2OFlMU1ExNzZKdG1EZ2xwOHJNa1NQQWwwNlVkTXAwdWxsTzVZUFo1bVI2cHVXWjNwUTV0T0RneUdJVDVHdF9nUV9fZHVhZWZkNl91cDd2c3lkQkgxdmptdVdMQ0FhMVBmekcweGxKTlZVQTl4OGQxOVJ1NXRZZkswOHdPQVpSNnVONjh6N0JxYk1FZ3FlRnRoWXNkWkd0LXk5N28wTkpyS2UyQlJXd3dXWnFGMl95SndzTmFpRGt5cmwxOVpB?oc=5",
+   "impacto": "positivo",
+   "intensidad": 1,
+   "otras_fuentes": [
+    "Ámbito",
+    "Infobae",
+    "La Nación",
+    "El Cronista"
+   ]
+  },
+  {
+   "tickers": [
+    "YPFD"
+   ],
+   "fecha": "2026-12-02",
+   "fuente": "Infobae",
+   "dominio": "infobae.com",
+   "oficial": false,
+   "titulo": "Juicio por YPF: la Argentina le solicitó a la Corte Suprema de EEUU que desestime el pedido de Burford para revisar el fallo",
+   "resumen": "Juicio por la expropiación: Argentina pide a la Corte de EE.UU. que no revise el fallo, que hoy le es favorable. Sigue el riesgo legal. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMi-gFBVV95cUxPWG1wb1RyNkJ0WUkwZ1prZlItb0RVM3plLS1IWWxKb2ppb3IzWW1pNHVWYzRHa1AwUTN3dlpRR0phNE5oajZvS3hrUHZrRUhMZ0FhWGFmQzBacjY2cEdyWG44MU4wV1ItVDBDNEdfQ0RNSmlnNmZ5OUF0S3NVQ1BLTW9Lazhrd1o5ZkhDS3FYODh1V1JJYU85c19DNFlrZ0lmUko0c1djZVY3UDVTQy1XWlg0Tm5kUHUxbVJ6NlItX0pLMEVmVEtZd05QV1RHcU44VjVzM3hjc2JYc0dXYl9pWDJobmFpNEtCVWdDYk02QXdoZzVoZGZzNlpR0gGUAkFVX3lxTE5ieGdhSG1TaWdQbWZQYkFmcGRIaFBiX2VBSGpNNkppcWpmV0ZlWm03ZkFvQUdYVlc4YllFb0ZtRjBtMHF4a2otTW16UVJqVThodnUyZk1iVGIyMWY1OFVqc01kbzgtanhJZU1JM2Vjd1NJRFlGUl9JUFVjUk9jWkliT3VFaG9oVUJwMExiN3pHaEpZRmg2ZGF0QWkyakhDcENVSjg5eUVzTXhxYnp1REtNRDJ0a2hVeDYyVHYtRU5TTUhHTEJ1N2VKSTFxcmZFS2xZb3VtdzlTVG0ybTlBbjNBMF9MVTgxX2k3b2NVNkRPdW5NSnp6MmxnRF93bTZNQXRNM2Q4M0VpaTlXbmEtYXA5cVNOLQ?oc=5",
+   "impacto": "neutro",
+   "intensidad": 1,
+   "otras_fuentes": [
+    "Ámbito",
+    "El Cronista",
+    "La Nación"
+   ]
+  },
+  {
+   "tickers": [
+    "YPFD"
+   ],
+   "fecha": "2026-11-30",
+   "fuente": "Ámbito",
+   "dominio": "ambito.com",
+   "oficial": false,
+   "titulo": "Se firmó el histórico acuerdo de Argentina LNG: con casi u$s51.000 millones será la inversión privada más grande la historia del país",
+   "resumen": "YPF y dos socios firmaron Argentina LNG, una inversión de unos USD 51.000 millones para exportar gas. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMi5gFBVV95cUxOZ1JzdC1vdUlpMzBfY3M1Z1Z6elREMHFqZzRaOWxuNE83ZEIwU21RYXZKbkxXdkxMZmRHVFFmYllJVDhtMm5QRU5IMUFxYUxHeVJvbTlVbTlmSHJEQk8xMHRZUk1LaGQ5bUtkcVBrNnM4SEFzVU9abnBiMXVnaVlzM1ZsTFBUSWU0RmFrM29oNllWM2JEeXFWNWtsemtjZWI1V0VnV21JMkc2SmFZQ2pVck15WFlaZXh5SnUwSjR3X1JqWnlMLVhnWjJwcjU1ZVVRR3M0bzEwWVQzbzNOTmJneWdiX0c5dw?oc=5",
+   "impacto": "positivo",
+   "intensidad": 3,
+   "otras_fuentes": [
+    "Infobae",
+    "La Nación",
+    "Clarín",
+    "Bloomberg Línea",
+    "iProfesional"
+   ]
+  },
+  {
+   "tickers": [
+    "KO"
+   ],
+   "fecha": "2026-11-27",
+   "fuente": "Coca-Cola (inversores)",
+   "dominio": "investors.coca-colacompany.com",
+   "oficial": true,
+   "titulo": "The Coca-Cola Company and Gutsche Family Investments Close on Sale of Controlling Interest in Coca-Cola Beverages Africa to Coca-Cola HBC AG",
+   "resumen": "Coca-Cola cerró la venta del control de Coca-Cola Beverages Africa a Coca-Cola HBC. Comunicado oficial.",
+   "url": "https://news.google.com/rss/articles/CBMivwJBVV95cUxNeW00V05ScFZPZXdHZXdpVmM4dHhlQlkxM3RELXNKNkNVX29XRHRKaTl0eHRsa1QtUnRkYVoxVXRjeUdsQ3plV2pyMG9HYnpLMlBqS3UxY29WR2NsZk40N0dXT3J6SmlJcElsN004djlfeXJTXzk3U3ZCMThmWUZjVFpVMHBLbEhDckxCb2R6Ri1qN3RhRHp3aG11V0diTFBmZFRSUzRtd1FSaEJwdFZmYnhLcWFZckFzbmVGaC1TTWJrT29MM0tuYV9HalZ6d2pQWEhMTkJMTlVjNzI5bl9YQ2p3MEhwZHVvakpsY05yQm1mWTlsYlNkVGJybHJSZzlGQ3RjOXdJRTVqcTRGMlVHMU1nMTdUelN3QkpxQThfSG1pTmFCRy1xNHROZDVMMC1Kb3FFZXZUdnRqdkF6NDdr?oc=5",
+   "impacto": "positivo",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "NVDA"
+   ],
+   "fecha": "2026-11-25",
+   "fuente": "Reuters",
+   "dominio": "reuters.com",
+   "oficial": false,
+   "titulo": "Nvidia's Huang said he violated code of conduct, source says",
+   "resumen": "Según una fuente, Jensen Huang admitió haber violado el código de conducta de Nvidia. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxOREIyb09ET2cwa3ZHekpYQnpBWFo5YlBseEduVVpKTUJsM3UzWXhCVHk2SFlNempwczc3NFpjWWtsLTBuQzkwX01DSWowcUFhaVVxOVZrNEh1YXJLcHJwenRhc3VyQWVkSW1zRll3NXRKTWhlTnhwZ1Y3RXhaNl9wakY0OGNid0x4RkdjNThHSGZMdVVVYTgxV2xZZDR5NVZzNXk3RXczTU1RUThya1JrRFV5Wnp3a3V3bzVDaWljbnlWN20t?oc=5",
+   "impacto": "negativo",
+   "intensidad": 2,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "KO"
+   ],
+   "fecha": "2026-11-23",
+   "fuente": "Coca-Cola (inversores)",
+   "dominio": "investors.coca-colacompany.com",
+   "oficial": true,
+   "titulo": "The Coca-Cola Company Names David Elkins as Incoming Chief Financial Officer",
+   "resumen": "Coca-Cola nombra a David Elkins como nuevo director financiero (CFO). Comunicado oficial.",
+   "url": "https://news.google.com/rss/articles/CBMi6gFBVV95cUxOMmxNY1JnMEFHQ2c2Q05KYzJTcXRJeS00RzhTRVRWdUtjUVVLRU43enlCUk5mVjM3R1hrUlV1dWdjUTJtdll2djB5V1dzTFFmZ25hMktEOTh2enhlaUJQUHZEN3RXTE9hOFg1Z3drR1o4RGpaU1Z4NGZXYXRxeG9mYTd1Slo2eVRlOXRpMTF3LWhCZXFiSzVta2RZamlRdFduV2dvdk1fb2ZFUFk3SHlkVi0td2dLYXh0c3RSaUlNZUtpSk43bEh3dnZhWWpFVGJhSWpxSUxEMGxOdGE2NmpKVzlSakx2eGgxMmc?oc=5",
+   "impacto": "neutro",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "NVDA"
+   ],
+   "fecha": "2026-11-23",
+   "fuente": "NVIDIA (prensa)",
+   "dominio": "nvidianews.nvidia.com",
+   "oficial": true,
+   "titulo": "NVIDIA Board Reinstates Jensen Huang as President, CEO and Board Director",
+   "resumen": "El directorio de Nvidia repuso a Jensen Huang como presidente y CEO. Comunicado oficial.",
+   "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxPaG9iTHJ2RUFZRnYtZHQyX01EU3pnY1BaT09BSkxPWUR4bDV4cFNhanZOSzFoMU9adTcwTEJMMkZqajRLZnZ5X1dEcXVaTXVrQnZfLXYxa05OQ1ZacjVoek4yRlo5M2RsSmhQdllVOVNGQTFHa3ZtRnFOWnBENXVZMU9LVF9hbGcwYmhBRmV6MEJxekUzbmZ1SXphUVNJb010QjAwRE13TmJOM2M?oc=5",
+   "impacto": "positivo",
+   "intensidad": 1,
+   "otras_fuentes": []
+  },
+  {
+   "tickers": [
+    "GGAL"
+   ],
+   "fecha": "2026-11-24",
+   "fuente": "Forbes Argentina",
+   "dominio": "forbesargentina.com",
+   "oficial": false,
+   "titulo": "Grupo Galicia volvió a obtener ganancias y redujo la presión de la morosidad en su último balance",
+   "resumen": "En el tercer trimestre de 2026 ganó unos $229.000 millones, contra pérdidas un año antes. La mora consolidada bajó de 10,6% a 9,7%.",
+   "url": "https://news.google.com/rss/articles/CBMixgFBVV95cUxPNWlUNUQ1MElDQ3FHdWpzUHJnUS1FWVVJazhDLS01bGFSSGdVR2Ezc3pQOUE4a0E4MWI4VFhuVnBXUHBWbTZLZjg2M3NRNl9hOVdGUUptLTN5NS1RRS1BYWFHQWxtMUhBWnpVV2w4cWNCekFIaTlBZGE4X01nYW9aYVdidnBoLVBKMkVVZ0pWRWhWc2lJbVU1dzJmdGJrRG5PdTd4MmZDYktHa3NhWlcyMHZKcldEajNwZXhzd185SVdOU2JCR2fSAcsBQVVfeXFMTUw4MnNIendDUDdWTXRpOHV6Q0hUWlpac0ZCeE5tLXBYNTRLMzRMNXAxcEhLR1h3bXhxM3dwUkg0OHZvcS1Xc2Y2RDVJcVhzRjN6czFuOXZMMUk4RU9PX2o3WUllMkl1YzdXYWV3cmJxeGlRS0F4SjFJQWdrR213N3BwR25HWGZRb05PcG8xLXBRVHd1Q01vWjlQUm5wRWNyT0lpaVBzTXVjU3RlOGJfNTFSbEczVWpVZ0pNa3J5WGIxdUlfZU5uZnQ1cVU?oc=5",
+   "impacto": "positivo",
+   "intensidad": 2,
+   "otras_fuentes": [
+    "iProfesional",
+    "Bloomberg Línea"
+   ]
+  },
+  {
+   "tickers": [
+    "NVDA"
+   ],
+   "fecha": "2026-11-21",
+   "fuente": "Reuters",
+   "dominio": "reuters.com",
+   "oficial": false,
+   "titulo": "EXCLUSIVE: Nvidia's accounting is a focus of US SEC investigation, sources say",
+   "resumen": "Según fuentes, la SEC investiga la contabilidad de Nvidia. Clasificado por el título.",
+   "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxPMzlPdFVTT2cyVkhmMFVKNWZ1MnpNT0NLcURnblg4THMwUWNuYTRBLWUxU0ZSSUR5bk1zNnBmVlhIUjByNkN6TzVBNC1uaXQxM0dwY2FkMzZQdm00a0xyMXo3NFNpSUNPdERZWU82aGZLa0lNZHpMOXVnVDBVQW9lMmNrWEVRczVYS1Racm1NNlNERDBJeTFJRG1pZVRfTC1LTy1pNjhpVzRaeGRrY25kSzQ1aDNUUQ?oc=5",
+   "impacto": "negativo",
+   "intensidad": 3,
+   "otras_fuentes": []
+  }
+ ]
+}
