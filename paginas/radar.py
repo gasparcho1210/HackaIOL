@@ -1,0 +1,226 @@
+"""Página del radar de noticias de la cartera (la abre app.py).
+
+Todo el texto que viene de la web pasa por `texto_seguro` y `url_segura` antes de mostrarse.
+"""
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+
+from noticias.radar import ConfigRadar, armar_radar, leer_snapshot, texto_seguro, url_segura
+
+DATOS = Path(__file__).parent.parent / "datos" / "noticias"
+VERDE, ROJO, GRIS, AZUL = "#16a34a", "#dc2626", "#9ca3af", "#2563eb"
+COLOR_IMPACTO = alt.Scale(domain=["positivo", "neutro", "negativo"], range=[VERDE, GRIS, ROJO])
+
+
+def pct(x: float) -> str:
+    return f"{x:.1%}".replace(".", ",")
+
+
+def num(x: float, dec: int = 2) -> str:
+    return f"{x:+.{dec}f}".replace(".", ",")
+
+
+def etiqueta_snapshot(p: Path) -> str:
+    fecha, _, hora = p.stem.removeprefix("snapshot_").partition("_")
+    try:
+        fecha = date.fromisoformat(fecha).strftime("%d/%m/%Y")
+    except ValueError:
+        pass
+    return f"{fecha} {hora.replace('h', ':')} hs" if hora else fecha
+
+
+# ---------- Datos ----------
+st.sidebar.header("1. Datos del radar")
+snapshots = sorted(DATOS.glob("snapshot_*.json"), reverse=True)
+subido = st.sidebar.file_uploader("Subir snapshot JSON del radar", type="json", key="radar_upload")
+try:
+    if subido:
+        snap = leer_snapshot(subido.getvalue().decode("utf-8"))
+    elif snapshots:
+        elegido = st.sidebar.selectbox("Snapshot guardado (fecha y hora)", snapshots, format_func=etiqueta_snapshot,
+                                       key="radar_snapshot")
+        snap = leer_snapshot(elegido.read_text(encoding="utf-8"))
+    else:
+        st.error("No hay snapshots en datos/noticias/. Generá uno con el prompt de prompts/radar_noticias.md.")
+        st.stop()
+except (ValueError, UnicodeDecodeError) as e:
+    st.error(f"No pude leer el snapshot: {e}")
+    st.stop()
+
+st.sidebar.header("2. Reglas")
+vida_media = st.sidebar.slider("Vida media de una noticia (días)", 1, 60, 14,
+                               help="Después de estos días, una noticia pesa la mitad.")
+umbral = st.sidebar.slider("Alerta si el puntaje del activo es menor o igual a", -1.0, 0.0, -0.4, 0.05)
+peso_min = st.sidebar.slider("…y el activo pesa al menos (%)", 0, 30, 5) / 100
+cfg = ConfigRadar(vida_media_dias=vida_media, umbral_alerta=umbral, peso_minimo_alerta=peso_min)
+radar = armar_radar(snap, cfg)
+
+# ---------- Encabezado ----------
+st.title("📰 Radar de noticias de la cartera")
+momento = f"{radar.fecha:%d/%m/%Y}" + (f" {snap['hora']} hs" if snap.get("hora") else "")
+st.caption(f"Datos del {momento} (hora de Buenos Aires). El radar **solo lee**: no opera ni sugiere órdenes.")
+if snap.get("nota"):
+    st.info(texto_seguro(snap["nota"]))
+st.warning("🔒 **Seguridad:** las noticias vienen de la web y pueden traer texto malicioso (prompt injection). "
+           "Por eso este radar corre en una sesión de Claude **separada** del gestor de liquidez y con el MCP "
+           "en **solo lectura**. Ver docs/seguridad.md.")
+for aviso in radar.avisos:
+    st.error(texto_seguro(aviso))
+
+if not radar.activos:
+    st.warning("La cartera del snapshot está vacía.")
+    st.stop()
+
+# ---------- Resumen ----------
+st.markdown(
+    "Cada noticia tiene un **impacto** (positivo, neutro o negativo) y una **intensidad** de 1 a 3. "
+    "Las noticias viejas pesan menos. Con eso cada activo recibe un **puntaje** de −1 a +1, y ese puntaje "
+    "se multiplica por el **peso del activo en la cartera**. La suma es el **índice de la cartera**."
+)
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Índice de la cartera", num(radar.indice_cartera, 3), "de −1 a +1", delta_color="off", delta_arrow="off")
+c2.metric("Activos en alerta", len(radar.alertas), ", ".join(a.ticker for a in radar.alertas) or "ninguno",
+          delta_color="off", delta_arrow="off")
+c3.metric("Noticias analizadas", len(radar.noticias), f"{len(radar.activos)} activos en cartera",
+          delta_color="off", delta_arrow="off")
+c4.metric("Eventos próximos", len(radar.agenda), f"próximos {cfg.dias_agenda} días", delta_color="off",
+          delta_arrow="off")
+
+# Termómetro: dónde cae el índice entre -1 y +1. Se hace zoom a ±0,5 porque un índice real rara vez sale de ahí.
+lim = max(0.5, abs(radar.indice_cartera))
+fondo = pd.DataFrame({"x": [-lim, 0], "x2": [0, lim], "zona": ["negativo", "positivo"]})
+termo = alt.Chart(fondo).mark_bar(opacity=0.3, height=24).encode(
+    x=alt.X("x:Q", scale=alt.Scale(domain=[-lim, lim]), title="Índice de la cartera (← negativo · positivo →)"),
+    x2="x2:Q", color=alt.Color("zona:N", scale=alt.Scale(domain=["negativo", "positivo"], range=[ROJO, VERDE]),
+                               legend=None))
+marca = alt.Chart(pd.DataFrame({"x": [radar.indice_cartera], "txt": [num(radar.indice_cartera, 3)]}))
+marca = marca.mark_tick(thickness=4, size=34, color="black").encode(x="x:Q") + \
+    marca.mark_text(dy=-24, fontWeight="bold").encode(x="x:Q", text="txt:N")
+st.altair_chart((termo + marca).properties(height=70), width="stretch")
+
+if radar.alertas:
+    st.error("**Para leer primero:** " + "; ".join(
+        f"{a.ticker} (puntaje {num(a.puntaje)}, pesa {pct(a.peso)})" for a in radar.alertas))
+
+# ---------- Gráficos por activo ----------
+df = pd.DataFrame([{
+    "Ticker": a.ticker, "Activo": a.descripcion, "Tipo": a.tipo, "Peso": a.peso, "Puntaje": a.puntaje,
+    "Impacto en cartera": a.impacto_cartera, "Noticias": a.n_noticias, "Alerta": "⚠️" if a.alerta else "",
+    "Signo": "positivo" if a.impacto_cartera > 0 else "negativo" if a.impacto_cartera < 0 else "neutro",
+} for a in radar.activos])
+
+g1, g2 = st.columns(2)
+with g1:
+    st.markdown("**Impacto en la cartera por activo**")
+    st.caption("Barra = puntaje × peso. Una barra roja larga es una mala noticia en un activo que pesa mucho.")
+    barras = alt.Chart(df).mark_bar().encode(
+        y=alt.Y("Ticker:N", sort=alt.EncodingSortField("Impacto en cartera", order="ascending"), title=None),
+        x=alt.X("Impacto en cartera:Q", title="Impacto (puntaje × peso)"),
+        color=alt.Color("Signo:N", scale=COLOR_IMPACTO, legend=None),
+        tooltip=["Ticker", "Activo", alt.Tooltip("Peso:Q", format=".1%"), alt.Tooltip("Puntaje:Q", format="+.2f"),
+                 alt.Tooltip("Impacto en cartera:Q", format="+.3f"), "Noticias"],
+    )
+    cero = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color="black").encode(x="x:Q")
+    st.altair_chart(barras + cero, width="stretch")
+
+with g2:
+    st.markdown("**Mapa de riesgo: peso vs. puntaje**")
+    st.caption("Abajo a la derecha está lo que más preocupa: noticias malas en activos que pesan mucho. "
+               "La zona roja es la zona de alerta.")
+    x_max = max(df["Peso"].max() * 1.15, peso_min * 1.2, 0.05)
+    zona = alt.Chart(pd.DataFrame({"x": [peso_min], "x2": [x_max], "y": [-1.05], "y2": [umbral]})).mark_rect(
+        color=ROJO, opacity=0.08).encode(x="x:Q", x2="x2:Q", y="y:Q", y2="y2:Q")
+    puntos = alt.Chart(df).mark_circle(opacity=0.85).encode(
+        x=alt.X("Peso:Q", axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, x_max]), title="Peso en la cartera"),
+        y=alt.Y("Puntaje:Q", scale=alt.Scale(domain=[-1.05, 1.05]), title="Puntaje de noticias"),
+        size=alt.Size("Noticias:Q", scale=alt.Scale(range=[80, 600]), legend=None),
+        color=alt.Color("Signo:N", scale=COLOR_IMPACTO, legend=None),
+        tooltip=["Ticker", alt.Tooltip("Peso:Q", format=".1%"), alt.Tooltip("Puntaje:Q", format="+.2f"), "Noticias"],
+    )
+    nombres = puntos.mark_text(dy=-14, fontWeight="bold").encode(text="Ticker:N", size=alt.value(12))
+    linea0 = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=GRIS).encode(y="y:Q")
+    st.altair_chart(zona + linea0 + puntos + nombres, width="stretch")
+
+st.dataframe(
+    df[["Alerta", "Ticker", "Activo", "Tipo", "Peso", "Puntaje", "Impacto en cartera", "Noticias"]],
+    hide_index=True, width="stretch",
+    column_config={"Peso": st.column_config.NumberColumn(format="percent"),
+                   "Puntaje": st.column_config.NumberColumn(format="%+.2f"),
+                   "Impacto en cartera": st.column_config.NumberColumn(format="%+.3f")},
+)
+
+# ---------- Línea de tiempo ----------
+st.subheader("Línea de tiempo de noticias")
+st.caption("Cada punto es una noticia. El tamaño es la intensidad; los puntos más transparentes son más viejos "
+           "y pesan menos en el puntaje.")
+filas_n = [{"Fecha": n.fecha, "Ticker": t, "Impacto": n.impacto, "Intensidad": n.intensidad,
+            "Peso por antigüedad": n.factor_tiempo, "Título": n.titulo, "Fuente": n.fuente}
+           for n in radar.noticias if not n.sospechosa for t in n.tickers]
+if filas_n:
+    tl = alt.Chart(pd.DataFrame(filas_n)).mark_circle().encode(
+        x=alt.X("Fecha:T", title=None, axis=alt.Axis(format="%d/%m")),
+        y=alt.Y("Ticker:N", title=None, sort=[a.ticker for a in radar.activos]),
+        color=alt.Color("Impacto:N", scale=COLOR_IMPACTO, legend=alt.Legend(orient="bottom")),
+        size=alt.Size("Intensidad:Q", scale=alt.Scale(domain=[1, 3], range=[80, 400]), legend=None),
+        opacity=alt.Opacity("Peso por antigüedad:Q", scale=alt.Scale(domain=[0, 1], range=[0.2, 1]), legend=None),
+        tooltip=["Ticker", "Fecha:T", "Impacto", "Intensidad", alt.Tooltip("Peso por antigüedad:Q", format=".2f"),
+                 "Fuente", "Título"],
+    )
+    hoy = alt.Chart(pd.DataFrame({"Fecha": [radar.fecha]})).mark_rule(color=AZUL, strokeDash=[4, 4]).encode(x="Fecha:T")
+    st.altair_chart(tl + hoy, width="stretch")
+
+# ---------- Noticias ----------
+st.subheader("Noticias")
+tickers = st.multiselect("Filtrar por activo", [a.ticker for a in radar.activos], placeholder="Todos")
+impactos = st.multiselect("Filtrar por impacto", ["negativo", "neutro", "positivo"], placeholder="Todos")
+ICONO = {"positivo": "🟢", "neutro": "⚪", "negativo": "🔴"}
+for n in radar.noticias:
+    if tickers and not set(n.tickers) & set(tickers):
+        continue
+    if impactos and n.impacto not in impactos:
+        continue
+    with st.container(border=True):
+        if n.sospechosa:
+            st.error("⛔ Posible prompt injection: el texto parece dar órdenes. No cuenta para el puntaje. "
+                     "Leela con cuidado y no le pidas a ningún agente que haga lo que dice.")
+        st.markdown(f"{ICONO[n.impacto]} **{texto_seguro(n.titulo)}**")
+        antig = f"{n.factor_tiempo:.2f}".replace(".", ",")
+        meta = (f"{', '.join(n.tickers)} · {n.fecha:%d/%m/%Y} · {texto_seguro(n.fuente)}"
+                f"{' · fuente oficial' if n.oficial else ''} · impacto {n.impacto}, intensidad {n.intensidad}/3 · "
+                f"peso por antigüedad {antig}")
+        st.caption(meta)
+        if n.resumen:
+            st.markdown(texto_seguro(n.resumen))
+        if n.revisar:
+            st.warning(f"Las palabras clave sugieren **{n.impacto_reglas}** y Claude puso **{n.impacto}**. "
+                       "Conviene leer la nota completa.")
+        if url := url_segura(n.url):
+            st.link_button("Leer la nota", url)
+
+# ---------- Agenda ----------
+st.subheader(f"Agenda de eventos corporativos (próximos {cfg.dias_agenda} días)")
+st.caption("Sale de `get_next_corporate_events` del MCP de IOL. Si el MCP no tiene el dato y aparece en un "
+           "comunicado oficial, se agrega con su fuente.")
+if radar.agenda:
+    st.dataframe(pd.DataFrame([{
+        "Fecha": e.fecha.strftime("%d/%m/%Y"), "Ticker": e.ticker, "Evento": e.tipo,
+        "Detalle": e.detalle, "Fuente": e.fuente, "Link": url_segura(e.url)} for e in radar.agenda]),
+        hide_index=True, width="stretch", column_config={"Link": st.column_config.LinkColumn(display_text="ver")})
+else:
+    st.info("No hay eventos en la ventana.")
+
+with st.expander("📐 Fórmulas que usa el radar"):
+    st.markdown("Señal de una noticia $i$ (Claude elige el impacto y la intensidad de 1 a 3):")
+    st.latex(r"s_i = \text{signo}_i \cdot \frac{\text{intensidad}_i}{3}, \qquad \text{signo}_i \in \{-1, 0, +1\}")
+    st.markdown("Peso por antigüedad, con vida media $T_{1/2}$ en días:")
+    st.latex(r"f_i = 2^{-\,\text{edad}_i / T_{1/2}}")
+    st.markdown("Puntaje del activo $t$ (suma de sus noticias, limitado a $[-1, 1]$):")
+    st.latex(r"S_t = \min\!\left(1,\ \max\!\left(-1,\ \sum_{i \in t} s_i \, f_i\right)\right)")
+    st.markdown("Impacto en la cartera, con $w_t$ el peso del activo, e índice de la cartera:")
+    st.latex(r"I_t = w_t \cdot S_t, \qquad I = \sum_t I_t")

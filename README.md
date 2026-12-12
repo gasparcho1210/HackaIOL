@@ -6,26 +6,40 @@ Tiene 3 módulos:
 | Módulo | Qué hace | Fuente de datos | Estado |
 |---|---|---|---|
 | `liquidez/` | Propone dónde poner la plata quieta: caución o FCI money market | Solo MCP IOL | ✅ v0.1 |
-| `noticias/` | Radar de noticias sobre las tenencias | MCP IOL + web | 🔜 |
+| `noticias/` | Radar de noticias: qué noticia le pega más a tu cartera | MCP IOL + web | ✅ v0.1 |
 | `balances/` | Análisis de estados contables y ratios | MCP IOL + CNV / SEC EDGAR | 🔜 |
 
 ## Arquitectura
 
 ```mermaid
 flowchart LR
-    U[Usuario] -->|pregunta / confirma| C[Claude]
-    C -->|herramientas MCP| IOL[(MCP IOL)]
-    C -->|snapshot JSON| L[liquidez/ gestor]
-    L -->|propuesta| C
-    C -.solo lectura.-> W[(Web: noticias)]
-    C -.solo lectura.-> B[(CNV / SEC EDGAR)]
+    U[Usuario] -->|pregunta / confirma| C1
+    subgraph S1["Sesión 1: gestor de liquidez"]
+        C1[Claude] -->|herramientas MCP| IOL1[(MCP IOL)]
+    end
+    subgraph S2["Sesión 2: radar de noticias (solo lectura)"]
+        C2[Claude] -->|get_portfolio, get_next_corporate_events| IOL2[(MCP IOL)]
+        W[(Web: noticias)] -.texto no confiable.-> C2
+    end
+    C1 -->|snapshot JSON| L[liquidez/]
+    C2 -->|snapshot JSON| N[noticias/]
+    L --> APP[App Streamlit]
+    N --> APP
+    C1 -.solo lectura.-> B[(CNV / SEC EDGAR)]
 ```
 
-Claude llama a las herramientas del MCP (`get_balance`, `get_caucion_rates`, `get_fci_funds`,
-`get_price_history`), arma un snapshot JSON y el código de `liquidez/` decide. El código no opera:
-solo propone y dice qué herramienta de validación usar.
+El patrón es el mismo en los dos módulos: **Claude junta los datos** con el MCP de IOL (y la web, en el radar)
+y guarda un **snapshot JSON**; el **código Python procesa** ese snapshot y se testea. El código no opera:
+el gestor propone y dice con qué herramienta validar; el radar solo dice qué leer primero.
 
-## App web: Gestor de liquidez
+Los dos módulos corren en **sesiones de Claude separadas**. El radar lee texto de la web, que puede traer un
+prompt injection, así que nunca comparte sesión con el agente que valida operaciones
+(ver [docs/seguridad.md](docs/seguridad.md)).
+
+## App web
+
+La app tiene dos páginas, en el menú de la izquierda: **Gestor de liquidez** y **Radar de noticias**.
+`app.py` solo arma el menú; cada página está en `paginas/`.
 
 ### Instalar y correr
 
@@ -43,7 +57,7 @@ Se abre en el navegador en http://localhost:8501.
 > Streamlit necesita `pyarrow`, que no publica paquetes para Windows ARM64 y no se puede compilar
 > sin herramientas extra. El Python x64 corre emulado sin problemas.
 
-### Qué muestra
+### Página 1: Gestor de liquidez
 
 - **Barra lateral:** elegís el snapshot (por fecha y hora) o subís uno, el saldo a simular o el real
   de IOL, la reserva mínima, el tope por operación, el umbral y el arancel de la caución, y si querés
@@ -61,23 +75,50 @@ Se abre en el navegador en http://localhost:8501.
 
 ![Front del gestor](docs/img/front.jpg)
 
+### Página 2: Radar de noticias
+
+![Radar de noticias](docs/img/radar.jpg)
+
+- **Barra lateral:** elegís el snapshot del radar o subís uno, la vida media de una noticia (cuántos días
+  tarda en pesar la mitad) y cuándo hay alerta (puntaje mínimo y peso mínimo del activo).
+- **Resumen:** índice de la cartera (de −1 a +1) con un termómetro, activos en alerta, cantidad de noticias
+  y de eventos próximos. Arriba, un aviso de seguridad y la nota del snapshot (por ejemplo, que la cartera es de ejemplo).
+- **Impacto en la cartera por activo:** barra = puntaje × peso. Rojo es negativo, verde positivo.
+- **Mapa de riesgo:** peso en la cartera contra puntaje de noticias. La zona roja es la zona de alerta.
+- **Tabla por activo**, **línea de tiempo** de noticias (los puntos viejos se ven más transparentes porque pesan menos)
+  y la **lista de noticias** con filtros, resumen, link y avisos ("conviene leerla" o "posible prompt injection").
+- **Agenda de eventos corporativos** de los próximos 30 días y las **fórmulas** en LaTeX.
+
+Detalle de las fórmulas y los controles en [noticias/README.md](noticias/README.md).
+
 ### Snapshots
 
-Un snapshot es una "foto" de los datos del MCP de IOL en un momento: saldo, tasas de caución, lista de
-FCI y la historia de sus cuotapartes. La app y la consola trabajan sobre esa foto, así se puede
-repetir el análisis sin volver a llamar al MCP.
+Un snapshot es una "foto" de los datos en un momento. La app y la consola trabajan sobre esa foto, así se
+puede repetir el análisis sin volver a llamar al MCP ni a la web. Siempre con **fecha y hora de Buenos Aires**
+en el nombre y en el contenido.
 
-Se guardan en `datos/` con **fecha y hora de Buenos Aires** en el nombre y en el contenido:
+| Módulo | Carpeta | Contenido | Prompt para sacarlo |
+|---|---|---|---|
+| Gestor de liquidez | `datos/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | saldo, tasas de caución, FCI e historia de cuotapartes | [prompts/gestor_liquidez.md](prompts/gestor_liquidez.md) |
+| Radar de noticias | `datos/noticias/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | cartera, eventos corporativos y noticias clasificadas | [prompts/radar_noticias.md](prompts/radar_noticias.md) (en una sesión nueva) |
 
 ```
-datos/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json      ej. datos/snapshot_2026-12-12_15h40.json
-{ "fecha": "2026-12-12", "hora": "15:40", "nota": "...", "get_balance": {...},
+datos/snapshot_2026-12-12_12h23.json
+{ "fecha": "2026-12-12", "hora": "12:23", "nota": "...", "get_balance": {...},
   "get_caucion_rates": [...], "get_fci_funds": [...], "historias_fci": {...} }
+
+datos/noticias/snapshot_2026-12-12_13h15.json
+{ "fecha": "2026-12-12", "hora": "13:15", "nota": "...", "cartera": [...],
+  "get_next_corporate_events": {...}, "eventos_web": [...],
+  "noticias": [{ "tickers": ["NVDA"], "fecha": "2026-12-08", "titulo": "...", "resumen": "...",
+                 "url": "https://...", "fuente": "...", "impacto": "negativo", "intensidad": 3 }] }
 ```
 
-Para sacar uno nuevo, pedile a Claude el prompt de
-[prompts/gestor_liquidez.md](prompts/gestor_liquidez.md). La app lista los snapshots de `datos/`
-del más nuevo al más viejo.
+Cada página lista sus snapshots del más nuevo al más viejo.
+
+> **Cartera de ejemplo:** la cuenta de IOL de la hackatón no tiene posiciones (`get_portfolio` devuelve
+> `positions: []`). El snapshot del radar usa 8 activos reales (GGAL, YPFD, PAMP, AL30 y los CEDEARs MELI,
+> AAPL, NVDA y KO) con precios reales de `get_asset_quote` y cantidades inventadas. Las noticias son reales y tienen link.
 
 ## Uso por consola y tests
 
@@ -85,10 +126,27 @@ del más nuevo al más viejo.
 pip install -r requirements-dev.txt
 python -m pytest -q
 python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json --monto 1000000 --reserva 0
+python -m noticias.cli datos/noticias/snapshot_2026-12-12_13h15.json --vida-media 14
+```
+
+## Estructura
+
+```
+app.py                  menú de la app (arma las dos páginas)
+paginas/liquidez.py     página del gestor de liquidez
+paginas/radar.py        página del radar de noticias
+liquidez/               regla de decisión, fórmulas de rendimiento y CLI del gestor
+noticias/               puntajes, alertas, agenda, controles de seguridad y CLI del radar
+datos/                  snapshots del gestor;  datos/noticias/: snapshots del radar
+prompts/                prompts para sacar snapshots con Claude
+docs/                   diseño, seguridad e imágenes
+tests/                  tests de los dos módulos
 ```
 
 ## Documentación
 
-- [docs/diseno.md](docs/diseno.md): fórmulas y regla de decisión.
-- [docs/seguridad.md](docs/seguridad.md): modo de acceso, límites y prompt injection.
+- [docs/diseno.md](docs/diseno.md): fórmulas y regla de decisión del gestor de liquidez.
+- [docs/seguridad.md](docs/seguridad.md): modo de acceso, límites, sesiones separadas y prompt injection.
+- [noticias/README.md](noticias/README.md): fórmulas, controles y limitaciones del radar.
 - [prompts/gestor_liquidez.md](prompts/gestor_liquidez.md): prompt para sacar un snapshot y correr el gestor con Claude.
+- [prompts/radar_noticias.md](prompts/radar_noticias.md): prompt para sacar un snapshot del radar (en una sesión separada).
