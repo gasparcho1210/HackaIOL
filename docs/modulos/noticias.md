@@ -1,3 +1,5 @@
+[← Volver al README](../../README.md)
+
 # Módulo: radar de noticias
 
 Junta las noticias de los activos de la cartera, las clasifica por impacto y las pondera por el peso
@@ -231,3 +233,7 @@ Para sacar un snapshot nuevo usá el prompt de [prompts/radar_noticias.md](../..
 - Los snapshots de las 13:15 y 14:26 se armaron con la lista anterior: con la lista nueva, sus notas de diarios
   generalistas se marcan "fuera de la lista" y no cuentan.
 - El impacto lo decide Claude leyendo la nota. Es una opinión, no un dato: por eso cada noticia tiene su link.
+
+---
+
+[← Volver al README](../../README.md)

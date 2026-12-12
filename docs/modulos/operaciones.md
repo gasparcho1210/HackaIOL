@@ -1,3 +1,5 @@
+[← Volver al README](../../README.md)
+
 # Módulo: operaciones (Operar con el agente)
 
 > **Estado:** ✅ v0.2: el botón **Enviar al agente** llama a Claude Code solo, sin copiar y pegar. MCP en solo lectura:
@@ -268,3 +270,7 @@ Con **Enviar al agente**, cada paso (validación, ejecución) se anota solo en `
 
 Ver [docs/seguridad.md](../seguridad.md#operar-con-el-agente). Tests en `tests/test_operaciones.py` y `tests/test_agente_cli.py` (con
 Claude Code simulado: los tests no llaman a Claude ni a IOL).
+
+---
+
+[← Volver al README](../../README.md)

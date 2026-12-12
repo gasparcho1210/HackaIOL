@@ -1,3 +1,5 @@
+[← Volver al README](../README.md)
+
 # Arquitectura
 
 ## Idea general
@@ -149,4 +151,8 @@ archivo (y [seguridad.md](seguridad.md) si cambia algo de seguridad). En lo posi
 6. Uso por consola.
 7. Limitaciones.
 
-El README queda corto: solo cambia si se agrega un módulo nuevo.
+El README queda corto: solo cambia si se agrega un módulo nuevo. Cada archivo de `docs/` empieza y termina con el link **← Volver al README**; un archivo nuevo también lo lleva.
+
+---
+
+[← Volver al README](../README.md)
