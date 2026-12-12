@@ -29,6 +29,12 @@ def main(argv: list[str] | None = None) -> None:
         print("\nAgenda:")
         for e in r.agenda:
             print(f"  {e.fecha:%d/%m} {e.ticker:<6} {e.tipo}: {e.detalle}")
+    if r.hechos:
+        print("\nVerdad dura (hechos ante la SEC, sin sentimiento):")
+        for h in r.hechos:
+            print(f"  {h.fecha:%d/%m} {h.ticker:<6} {h.titulo[:90]}")
+    niveles = {k: sum(1 for n in r.noticias if n.nivel == k and n.cuenta) for k in (1, 2, 3)}
+    print(f"\nNoticias que cuentan por nivel: N1 = {niveles[1]}, N2 = {niveles[2]}, N3 = {niveles[3]}")
     for aviso in r.avisos:
         print(f"Aviso: {aviso}")
 
