@@ -1,13 +1,14 @@
 # MCP IOL: asistente de inversiones
 
 Proyecto que usa Claude con el **MCP de InvertirOnline (IOL)** para ayudar a manejar una cartera.
-Tiene 3 módulos:
+Tiene 3 módulos y una página de **resumen** que los une:
 
 | Módulo | Qué hace | Fuente de datos | Estado |
 |---|---|---|---|
 | `liquidez/` | Propone dónde poner la plata quieta: caución o FCI money market | Solo MCP IOL | ✅ v0.1 |
 | `noticias/` | Radar de noticias: qué noticia le pega más a tu cartera | MCP IOL + web | ✅ v0.1 |
 | `balances/` | Análisis de balances: márgenes, ROE, deuda, P/E y P/VL de cada tenencia | MCP IOL + SEC EDGAR | ✅ v0.1 |
+| `resumen/` | Puntaje por tenencia (noticias + balance + precio) y alertas: qué mirar primero | Snapshots de los otros módulos + `get_price_history` | ✅ v0.1 |
 
 ## Arquitectura
 
@@ -28,7 +29,12 @@ flowchart LR
     C1 -->|snapshot JSON| L[liquidez/]
     C2 -->|snapshot JSON| N[noticias/]
     C3 -->|snapshot JSON| B[balances/]
+    IOL3 -.get_price_history.-> P[datos/precios/]
+    N --> R[resumen/: puntaje por tenencia]
+    B --> R
+    P --> R
     L --> APP[App Streamlit]
+    R --> APP
     N --> APP
     B --> APP
 ```
@@ -44,7 +50,7 @@ así que sigue la misma regla: sesión propia y MCP en solo lectura.
 
 ## App web
 
-La app tiene tres páginas, en el menú de la izquierda: **Gestor de liquidez**, **Radar de noticias** y **Análisis de balances**.
+La app tiene cuatro páginas, en el menú de la izquierda: **Resumen de cartera** (la de inicio), **Gestor de liquidez**, **Radar de noticias** y **Análisis de balances**.
 `app.py` solo arma el menú; cada página está en `paginas/`.
 
 ### Instalar y correr
@@ -62,6 +68,25 @@ Se abre en el navegador en http://localhost:8501.
 > **Windows en ARM (Snapdragon, etc.):** usá el Python **x64** de python.org, no el ARM64.
 > Streamlit necesita `pyarrow`, que no publica paquetes para Windows ARM64 y no se puede compilar
 > sin herramientas extra. El Python x64 corre emulado sin problemas.
+
+### Página de inicio: Resumen de cartera
+
+![Resumen de cartera](docs/img/resumen.jpg)
+
+Une los tres módulos en un **puntaje por tenencia**, de −1 a +1, para saber qué mirar primero. No opera ni recomienda.
+
+- **Tres fuentes por tenencia:** **noticias** (puntaje del radar), **balance** (semáforo de ratios: bueno = +1,
+  medio = 0, flojo = −1, promediado) y **precio** (variación en 30 días con `get_price_history`; ±10% da ±1).
+- **Puntaje total:** promedio ponderado de las fuentes con dato (40% / 30% / 30%, se cambia en la barra lateral).
+  Un bono no tiene balance, así que su total usa solo noticias y precio.
+
+  $$S = \frac{\sum_{k \in D} w_k\, s_k}{\sum_{k \in D} w_k} \qquad S_{cartera} = \sum_t peso_t \cdot S_t$$
+
+- **Alertas** con el motivo: puntaje total bajo en una tenencia que pesa, alerta del radar, caída fuerte de precio
+  o precio local que no coincide con el del exterior. Con los datos de hoy: **NVDA** (noticias −0,82 y −18% en 30
+  días) e **YPFD** (precio dudoso).
+- **Gráficos:** mapa de calor tenencia × fuente, aporte de cada tenencia al puntaje de la cartera y precios en base 100.
+- Links a la página de cada módulo para seguir el análisis.
 
 ### Página 1: Gestor de liquidez
 
@@ -151,6 +176,7 @@ en el nombre y en el contenido.
 | Gestor de liquidez | `datos/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | saldo, tasas de caución, FCI e historia de cuotapartes | [prompts/gestor_liquidez.md](prompts/gestor_liquidez.md) |
 | Radar de noticias | `datos/noticias/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | cartera, eventos corporativos y noticias clasificadas | [prompts/radar_noticias.md](prompts/radar_noticias.md) (en una sesión nueva) |
 | Análisis de balances | `datos/balances/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | precios de IOL, dólar CCL, balances de EDGAR y analítica de bonos | [prompts/analisis_balances.md](prompts/analisis_balances.md) |
+| Resumen (precios) | `datos/precios/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | cierres diarios de 30 días de cada tenencia | [prompts/precios.md](prompts/precios.md) |
 
 ```
 datos/snapshot_2026-12-12_13h25.json
@@ -202,17 +228,19 @@ python -m balances.cli datos/balances/snapshot_2026-12-12_14h12.json
 ## Estructura
 
 ```
-app.py                  menú de la app (arma las tres páginas)
+app.py                  menú de la app (arma las cuatro páginas)
+paginas/resumen.py      página de inicio: resumen de la cartera
 paginas/liquidez.py     página del gestor de liquidez
 paginas/radar.py        página del radar de noticias
 paginas/balances.py     página del análisis de balances
 liquidez/               regla de decisión, fórmulas de rendimiento y CLI del gestor
 noticias/               puntajes, alertas, agenda, controles de seguridad y CLI del radar
 balances/               ratios, controles de conversión y moneda, y CLI del análisis de balances
-datos/                  snapshots del gestor;  datos/noticias/: del radar;  datos/balances/: de balances
+resumen/                puntaje por tenencia (noticias + balance + precio) y alertas
+datos/                  snapshots del gestor;  datos/noticias/: del radar;  datos/balances/: de balances;  datos/precios/: del resumen
 prompts/                prompts para sacar snapshots con Claude
 docs/                   diseño, seguridad e imágenes
-tests/                  tests de los tres módulos
+tests/                  tests de los tres módulos y del resumen
 ```
 
 ## Documentación
