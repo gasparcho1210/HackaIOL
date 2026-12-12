@@ -34,12 +34,17 @@ class ConfigRecomendaciones:
 
 @dataclass
 class Recomendacion:
-    orden: Orden
+    orden: Orden | None                  # None = solo seguimiento (no hay operación que hacer)
     titulo: str
     motivos: list[str]
     basada_en: list[str]                 # claves de PAGINAS
     prioridad: str = "media"             # alta / media / baja
     avisos: list[str] = field(default_factory=list)
+    ticker: str = ""
+
+    @property
+    def activo(self) -> str:
+        return self.orden.activo if self.orden else self.ticker
 
     @property
     def links(self) -> list[tuple[str, str]]:
@@ -98,7 +103,13 @@ def recomendar(fuentes: Fuentes, perm: Permitidos, saldo: float, lim: Limites | 
         if t.variacion is not None and "precio" in negativos:
             motivos.append(f"Precio {t.variacion:+.0%} en 30 días.")
 
-        if t.total <= cfg.reducir_si_total and len(negativos) >= cfg.negativos_minimos and info.get("cantidad"):
+        floja = t.total <= cfg.reducir_si_total and len(negativos) >= cfg.negativos_minimos
+        if floja and not info.get("cantidad"):
+            # No está en la cartera: no hay nada que vender. Queda en seguimiento y no conviene comprar.
+            out.append(Recomendacion(
+                None, f"{t.ticker}: en seguimiento, no comprar por ahora",
+                motivos + ["No está en tu cartera: no hay nada para vender."], base, "baja", ticker=t.ticker))
+        elif floja:
             cant = max(1, int(info["cantidad"] * cfg.parte_a_vender))
             o = Orden("venta", t.ticker, cantidad=cant, precio_ref=info.get("precio"),
                       origen="recomendacion", seccion=PAGINAS[base[-1]][0])
@@ -106,7 +117,7 @@ def recomendar(fuentes: Fuentes, perm: Permitidos, saldo: float, lim: Limites | 
                 o.cantidad = max(1, int(lim.tope_por_operacion // (info.get("precio") or 1)))
             out.append(Recomendacion(
                 o, f"Vender {o.cantidad:g} {t.ticker} ({cfg.parte_a_vender:.0%} de la tenencia)",
-                motivos + [f"Pesa {t.peso:.0%} de la cartera."], base,
+                motivos + [f"Tenés {info['cantidad']:g} en la cartera."], base,
                 "alta" if t.peso >= 0.10 else "media", [aviso_ejemplo] if aviso_ejemplo else []))
         elif (t.total >= cfg.comprar_si_total and not negativos and e is not None
               and (puntaje_balance(e.semaforo) or 0) >= cfg.balance_minimo_compra and info.get("precio")):
@@ -122,7 +133,7 @@ def recomendar(fuentes: Fuentes, perm: Permitidos, saldo: float, lim: Limites | 
                 motivos + [f"Balance con semáforo {puntaje_balance(e.semaforo):+.2f}; ninguna fuente da negativo."
                            .replace(".", ",", 1)],
                 ["resumen", "balances"], "baja"))
-    return sorted(out, key=lambda r: ({"alta": 0, "media": 1, "baja": 2}[r.prioridad], r.orden.activo))
+    return sorted(out, key=lambda r: (r.orden is None, {"alta": 0, "media": 1, "baja": 2}[r.prioridad], r.activo))
 
 
 def no_operar(perm: Permitidos) -> list[tuple[str, str]]:

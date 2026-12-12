@@ -1,0 +1,7 @@
+{
+  "fecha": "2026-12-12",
+  "hora": "16:32",
+  "nota": "Cartera REAL del simulador de IOL, sacada con get_portfolio (MCP en solo lectura). La cuenta no tiene posiciones: solo $10.000.000 y USD 10.000 disponibles.",
+  "get_portfolio": {"country": "ARG", "currency": "ARS", "portfolio_valuation": 0, "total_valuation": 26531491.91,
+                    "available_balance": 26531491.91, "pending_operations": 0, "positions": []}
+}

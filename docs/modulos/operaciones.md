@@ -1,6 +1,7 @@
 # Módulo: operaciones (Operar con el agente)
 
-> **Estado:** ✅ v0.1. MCP en solo lectura: Claude valida, no ejecuta.
+> **Estado:** ✅ v0.2: el botón **Enviar al agente** llama a Claude Code solo, sin copiar y pegar. MCP en solo lectura:
+> Claude valida, no ejecuta.
 
 Página **🤖 Operar con el agente** (`paginas/operaciones.py`), código en `operaciones/`.
 
@@ -17,21 +18,80 @@ Sirve para **pedirle operaciones a Claude** sobre la cuenta de IOL, con controle
 
 ## Cómo llega la orden al agente
 
-El MCP de IOL lo usa **Claude**, no el código Python. Por eso la app **no ejecuta**: arma un **pedido en JSON**
-y un **prompt con reglas**. El usuario lo pega en una sesión de Claude con el MCP conectado.
+El MCP de IOL lo usa **Claude**, no el código Python. La app arma un **pedido en JSON** con los controles ya
+aplicados y se lo pasa a **Claude Code** en la misma compu, sin ventana (`claude -p`). Hay dos pasos:
+
+1. **Enviar al agente.** El agente valida **todo** el pedido con `validate_*` y no ejecuta nada. La app muestra
+   el resultado de cada orden: validada, rechazada (con el motivo de IOL) o pendiente de confirmación (con el link
+   de IOL, si lo da).
+2. **Confirmar y ejecutar.** Cada orden validada tiene su botón. Al tocarlo, la app hace **otra llamada solo para
+   esa orden**: el agente la vuelve a validar y la ejecuta con el `validation_id` nuevo. Si el MCP está en solo
+   lectura, el botón queda apagado.
+
+Cada resultado se guarda solo en el registro. Si la compu no tiene Claude Code, o el agente no responde, la app
+lo dice y vuelve al flujo anterior: te da el **prompt para copiar** en una sesión de Claude.
 
 ```mermaid
 flowchart LR
     M[Orden manual] --> P
     R[Recomendaciones] --> P
-    P["Pedido JSON<br/>+ controles de la app"] -->|prompt| C[Claude + MCP IOL]
-    C -->|validate_*| IOL[(IOL)]
-    C --> Q{¿Confirmás<br/>esta orden?}
-    Q -->|sí| E["place_order / place_caucion /<br/>subscribe_fci / redeem_fci"]
-    Q -->|no| G[Registro]
-    E --> G
-    C -->|JSON con resultados| G
+    P["Pedido JSON<br/>+ controles de la app"] -->|"Enviar al agente<br/>(claude -p)"| V[Claude Code + MCP IOL<br/>solo validate_*]
+    V -->|JSON| A[App: resultado<br/>por orden]
+    A -->|Confirmar y ejecutar| X["Claude Code + MCP IOL<br/>validate_* + place_* de ESA orden"]
+    X --> G[Registro]
+    A --> G
+    P -.sin Claude Code.-> PR[Prompt para copiar]
 ```
+
+### Qué puede hacer cada llamada
+
+| Llamada | Herramientas permitidas | Qué no puede |
+|---|---|---|
+| Validar el pedido | `get_access_mode`, `get_balance`, `get_asset_quote` y los cuatro `validate_*` | Ejecutar, aceptar DDJJ, leer archivos, usar la terminal o la web |
+| Ejecutar una orden | `get_access_mode`, el `validate_*` de esa orden y su `place_*` / `subscribe_fci` / `redeem_fci` | Otra operación, aceptar DDJJ, leer archivos, usar la terminal o la web |
+
+El comando que arma `operaciones/agente_cli.py`:
+
+```bash
+claude -p --output-format json --tools "" \
+  --allowedTools=mcp__iol__get_access_mode,mcp__iol__validate_caucion,mcp__iol__place_caucion \
+  --permission-mode dontAsk --no-session-persistence --max-turns 30      # el prompt va por la entrada estándar
+```
+
+- `--tools ""` saca todas las herramientas propias de Claude Code (terminal, archivos, web).
+- `--allowedTools` deja usar solo esas herramientas del MCP, y `--permission-mode dontAsk` rechaza cualquier otra
+  sin preguntar (por ejemplo, la herramienta de otro MCP que tengas agregado).
+- `--no-session-persistence`: la conversación no se guarda. Tiempo máximo: 240 s para validar, 180 s para ejecutar.
+- La app solo acepta del agente resultados de órdenes que estaban en el pedido, con un estado conocido, y links de
+  confirmación `https` de `invertironline.com`.
+
+### Instalar Claude Code y conectarle el MCP de IOL
+
+Una sola vez, en la compu donde corre la app:
+
+1. Instalá Claude Code ([guía oficial](https://code.claude.com/docs/en/setup)) y entrá con tu cuenta: `claude`.
+2. Agregá el MCP de IOL **para todos tus proyectos** (`--scope user`; si no, solo vale en la carpeta donde lo
+   agregaste):
+
+   ```bash
+   claude mcp add --transport http --scope user iol https://mcp.invertironline.com
+   ```
+
+3. Abrí `claude`, escribí `/mcp`, elegí `iol` y entrá a IOL (login, 2FA si lo tenés y **modo de acceso**). Para
+   probar, dejalo en solo lectura.
+4. Comprobá: `claude mcp get iol` tiene que decir *Connected*. En la app, el botón **Comprobar conexión** (en
+   *Cómo conectar el agente*) hace lo mismo.
+
+Variables opcionales: `CLAUDE_BIN` (ruta a `claude` si no está en el PATH) e `IOL_MCP_SERVER` (si al MCP le
+pusiste otro nombre que `iol`).
+
+Cada llamada usa tu plan de Claude (o tu API key, si Claude Code está configurado así). La app muestra el costo
+estimado que informa Claude Code.
+
+### Plan B: el prompt para copiar
+
+El botón **Generar el prompt para copiar** arma el pedido con las reglas, para pegarlo en cualquier sesión de
+Claude con el MCP. Plantilla en [prompts/operar_con_agente.md](../../prompts/operar_con_agente.md).
 
 Por qué así y no con la API REST de IOL desde Python:
 
@@ -78,6 +138,26 @@ El `rationale` que pide el MCP es **la razón del usuario, con sus palabras**. E
 
 Ninguna orden se ejecutó: el MCP está en solo lectura.
 
+## Cartera real o de ejemplo
+
+En la barra lateral de **todas las páginas** hay un selector **Cartera**:
+
+| Opción | Qué usa | Para qué |
+|---|---|---|
+| **Real** (por defecto) | `get_portfolio` del simulador de IOL, guardado en `datos/cartera/` ([prompt](../../prompts/cartera.md)) | Operar: solo se puede vender lo que la cuenta tiene |
+| **De ejemplo** | 8 activos reales con cantidades inventadas (snapshot del radar) | Ver los análisis con una cartera armada |
+
+Arriba de cada página hay una etiqueta con la cartera elegida. La cuenta del simulador **no tiene posiciones**
+(snapshot del 12/12 16:32), así que con la cartera real:
+
+- **Resumen, Radar y Balances** analizan los 8 activos como **lista de seguimiento**, con los pesos de ejemplo.
+  La etiqueta lo aclara: no son tenencias tuyas.
+- **Operaciones** pone la cantidad en cartera de cada activo en 0. Una tenencia floja ya no da "vender": queda
+  **en seguimiento, no comprar por ahora**, con sus links y sin botón de pedido. Una venta manual se frena
+  ("la cartera tiene 0"). Las compras siguen, limitadas al saldo disponible menos la reserva.
+
+Con la cartera de ejemplo, las recomendaciones de venta vuelven, con el aviso de que IOL las va a rechazar.
+
 ## Controles de la app
 
 Antes de generar el pedido, la app controla cada orden y el pedido completo (`operaciones/ordenes.py`):
@@ -115,8 +195,9 @@ Reglas fijas sobre los números que ya calcularon las otras secciones (`operacio
 | No operar | Precio local y del exterior no coinciden | Bloqueo | Análisis de balances |
 
 $S_t$ es el puntaje total de la tenencia en el Resumen de cartera (de −1 a +1). El 25% y el 10% se cambian en la
-barra lateral. Con los datos del 12/12 salen: invertir $5.000.000 en ADRDOLA, vender 30 NVDA, comprar unos $947.000 de
-PAMP, y no operar YPFD. (MELI ya no entra: con el peso menor de los medios con paywall, su puntaje de noticias
+barra lateral. Con los datos del 12/12 y la cartera real salen: invertir $5.000.000 en ADRDOLA, comprar unos $947.000 de PAMP,
+NVDA en seguimiento (no comprar) y no operar YPFD. Con la cartera de ejemplo, NVDA pasa a "vender 30".
+(MELI ya no entra: con el peso menor de los medios con paywall, su puntaje de noticias
 mejoró y salió de la alerta.)
 
 **Del radar solo se usan números** (puntaje, cantidad de notas, si hay alerta). Nunca el título, el resumen ni el
@@ -135,36 +216,41 @@ límites más chicos:
 | Operaciones que puede hacer solo | Caución y suscripción a money market |
 | Recomendaciones que entran | Prioridad alta |
 
-Igual tiene que validar cada orden primero. Si una validación falla, no ejecuta esa orden; si fallan dos, para
-todo. Nunca acepta una DDJJ (por ejemplo, el reglamento de un FCI) por su cuenta. Si el MCP está en solo lectura,
+Igual tiene que validar cada orden primero. Con **Enviar al agente**, la app valida el pedido y después ejecuta
+sola cada orden validada, una llamada por orden; si dos fallan, para. Si una validación falla, esa orden no se
+ejecuta. Nunca acepta una DDJJ (por ejemplo, el reglamento de un FCI) por su cuenta. Si el MCP está en solo lectura,
 solo valida.
 
 ## Resultado y registro
 
-Claude termina con un bloque JSON (`{"pedido", "resultados": [{"id", "estado", "mensaje"}]}`). El usuario lo
-pega en la página y queda en `datos/operaciones/registro.jsonl` (fuera de git), junto con cada pedido generado.
-La app no guarda `validation_id`, links de confirmación ni datos de la cuenta.
+Con **Enviar al agente**, cada paso (validación, ejecución) se anota solo en `datos/operaciones/registro.jsonl`
+(fuera de git), junto con cada pedido generado. Con el prompt a mano, Claude termina con un bloque JSON
+(`{"pedido", "resultados": [{"id", "estado", "mensaje"}]}`) que se pega en la página. El registro no guarda
+`validation_id`, links de confirmación ni datos de la cuenta.
 
 ## Cómo usarlo
 
-1. Abrí la página, armá el pedido y apretá **Generar el pedido para el agente**.
-2. Abrí una **sesión nueva de Claude** con el MCP de IOL (no la del radar de noticias) y pegá el prompt.
-   Plantilla y explicación en [prompts/operar_con_agente.md](../../prompts/operar_con_agente.md).
-3. Respondé "sí" o "no" a cada orden. Para ejecutar de verdad, el MCP tiene que estar en modo operación: eso lo
-   cambia el usuario.
-4. Pegá el JSON del resultado en la página.
+1. Armá el pedido (órdenes manuales o recomendaciones) y tocá **🤖 Enviar al agente**.
+2. Mirá el resultado de cada orden. En las validadas, tocá **Confirmar y ejecutar** si querés que se haga.
+   Para ejecutar de verdad, el MCP tiene que estar en modo operación: eso lo cambia el usuario.
+3. Si IOL pide confirmar en su web o aceptar un reglamento, usá el link **Confirmar en IOL**.
+4. Sin Claude Code: tocá **Generar el prompt para copiar**, pegalo en una sesión nueva de Claude con el MCP y pegá
+   el JSON del resultado en la página.
 
 ## Limitaciones
 
 - **Las reglas del prompt las cumple Claude, no un sistema que lo obligue.** La defensa dura es el modo de acceso
   del MCP (solo lectura) y la confirmación del usuario cuando IOL la pide.
-- **Copiar y pegar.** El pedido viaja de la app a Claude a mano. Es a propósito (sin credenciales en la app), pero
-  es un paso más.
+- **Necesita Claude Code en la misma compu.** Si la app se publica en un servidor, el botón queda apagado y se usa
+  el prompt para copiar. Para eso haría falta la API de Claude con el conector MCP (no está hecho).
+- **Una llamada tarda.** Validar un pedido puede llevar un minuto: Claude Code arranca y conecta el MCP cada vez.
 - **Snapshots.** El precio de referencia puede ser viejo; por eso Claude vuelve a pedir la cotización antes de validar.
-- **Cartera de ejemplo.** La cuenta del simulador no tiene posiciones: las ventas recomendadas las rechaza IOL.
+- **Análisis sobre la lista de seguimiento.** Resumen, Radar y Balances todavía no se rearman con la cartera real:
+  usan los 8 activos con pesos de ejemplo, y la etiqueta lo avisa. Notificaciones también usa esa lista.
 - **Reglas simples.** Las recomendaciones no son asesoramiento financiero: no conocen tus objetivos ni impuestos.
 - **Solo pesos y BYMA.** No hay órdenes en dólares ni en NYSE/NASDAQ, ni caución tomadora.
 
 ## Seguridad
 
-Ver [docs/seguridad.md](../seguridad.md#operar-con-el-agente). Tests en `tests/test_operaciones.py`.
+Ver [docs/seguridad.md](../seguridad.md#operar-con-el-agente). Tests en `tests/test_operaciones.py` y `tests/test_agente_cli.py` (con
+Claude Code simulado: los tests no llaman a Claude ni a IOL).
