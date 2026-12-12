@@ -1,5 +1,6 @@
 {
-  "_nota": "Fuentes aceptadas por el radar, ordenadas por distancia al dato. Se compara el dominio exacto o un subdominio (gana el dominio más largo). 'solo_rutas' deja pasar solo esas rutas del sitio; 'excluir_rutas' saca esas rutas (por ejemplo, opinión). El puntaje de cada noticia se multiplica por el peso de su nivel. Editá esta lista para sumar o sacar medios.",
+  "_nota": "Fuentes aceptadas por el radar, ordenadas por distancia al dato. Se compara el dominio exacto o un subdominio (gana el dominio más largo). 'solo_rutas' deja pasar solo esas rutas del sitio; 'excluir_rutas' saca esas rutas (por ejemplo, opinión). El puntaje de cada noticia se multiplica por el peso de su nivel. Editá esta lista para sumar o sacar medios. 'paywall': true marca medios que cobran por la nota completa: el radar solo lee su título y resumen, por eso su peso se multiplica por 'factor_paywall'.",
+  "factor_paywall": 0.7,
   "niveles": {
     "1": {
       "nombre": "Fuentes primarias y cables oficiales",
@@ -29,15 +30,47 @@
       "nombre": "Agencias y prensa financiera",
       "peso": 0.8,
       "fuentes": {
-        "reuters.com": "Reuters",
-        "bloomberg.com": {"nombre": "Bloomberg", "excluir_rutas": ["/opinion"]},
-        "bloomberglinea.com": {"nombre": "Bloomberg Línea", "excluir_rutas": ["/opinion"]},
-        "dowjones.com": "Dow Jones Newswires",
+        "reuters.com": {
+          "nombre": "Reuters",
+          "paywall": true
+        },
+        "bloomberg.com": {
+          "nombre": "Bloomberg",
+          "excluir_rutas": [
+            "/opinion"
+          ],
+          "paywall": true
+        },
+        "bloomberglinea.com": {
+          "nombre": "Bloomberg Línea",
+          "excluir_rutas": [
+            "/opinion"
+          ]
+        },
+        "dowjones.com": {
+          "nombre": "Dow Jones Newswires",
+          "paywall": true
+        },
         "apnews.com": "AP",
-        "ft.com": "Financial Times",
-        "wsj.com": {"nombre": "The Wall Street Journal", "excluir_rutas": ["/opinion"]},
-        "asia.nikkei.com": "Nikkei Asia",
-        "barrons.com": "Barron's"
+        "ft.com": {
+          "nombre": "Financial Times",
+          "paywall": true
+        },
+        "wsj.com": {
+          "nombre": "The Wall Street Journal",
+          "excluir_rutas": [
+            "/opinion"
+          ],
+          "paywall": true
+        },
+        "asia.nikkei.com": {
+          "nombre": "Nikkei Asia",
+          "paywall": true
+        },
+        "barrons.com": {
+          "nombre": "Barron's",
+          "paywall": true
+        }
       }
     },
     "3": {
@@ -46,11 +79,30 @@
       "fuentes": {
         "finance.yahoo.com": "Yahoo Finance",
         "investing.com": "Investing.com",
-        "tradingview.com": {"nombre": "TradingView News", "solo_rutas": ["/news/"]},
+        "tradingview.com": {
+          "nombre": "TradingView News",
+          "solo_rutas": [
+            "/news/"
+          ]
+        },
         "nasdaq.com": "Nasdaq",
         "interactivebrokers.com": "Interactive Brokers",
-        "seekingalpha.com": {"nombre": "Seeking Alpha", "solo_rutas": ["/news/", "/article/*-earnings-call-transcript"]},
-        "marketwatch.com": {"nombre": "MarketWatch", "solo_rutas": ["/bulletins/", "/livecoverage/"]},
+        "seekingalpha.com": {
+          "nombre": "Seeking Alpha",
+          "solo_rutas": [
+            "/news/",
+            "/article/*-earnings-call-transcript"
+          ],
+          "paywall": true
+        },
+        "marketwatch.com": {
+          "nombre": "MarketWatch",
+          "solo_rutas": [
+            "/bulletins/",
+            "/livecoverage/"
+          ],
+          "paywall": true
+        },
         "morningstar.com": "Morningstar",
         "iol.invertironline.com": "IOL Research",
         "portfoliopersonal.com": "PPI Research",
