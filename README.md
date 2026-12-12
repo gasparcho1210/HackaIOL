@@ -69,8 +69,14 @@ Se abre en el navegador en http://localhost:8501.
   llega por el mínimo.
 - **Gráficos:** TNA 30d vs 7d por instrumento y evolución de la cuotaparte en base 100.
 - **¿Cuánto ganás si la dejás quieta vs. si la invertís?:** los ejes quedan fijos de 0 a 90 días;
-  el slider mueve una línea punteada sobre el día elegido y muestra cuánto ganás con la propuesta
-  ese día. Solo grafica opciones a las que el monto llega.
+  el slider mueve una línea punteada sobre el día elegido. En ese día el gráfico muestra la ganancia de
+  **todas** las opciones (las que ganan lo mismo, como las cauciones con la misma tasa, van en una sola
+  etiqueta) y, entre paréntesis, la **diferencia porcentual contra la propuesta**. Debajo hay una tabla con
+  TNA, ganancia, diferencia en pesos y diferencia en %. Solo grafica opciones a las que el monto llega.
+
+  $$\Delta\% = \frac{G_{opción} - G_{propuesta}}{G_{propuesta}} = \frac{TNA_{opción} - TNA_{propuesta}}{TNA_{propuesta}}$$
+
+  Con interés simple ese porcentaje no cambia con los días: solo depende de las TNA.
 - Si el JSON subido está mal armado, la app muestra un mensaje claro en vez de un error técnico.
 
 ![Front del gestor](docs/img/front.jpg)

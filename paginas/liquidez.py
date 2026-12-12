@@ -10,7 +10,8 @@ import pandas as pd
 import streamlit as st
 
 from liquidez.gestor import TIPOS_FCI_PERMITIDOS, Config, proponer
-from liquidez.rendimiento import ganancia, tna_de_serie
+from liquidez.presentacion import agrupar_iguales, separar_etiquetas
+from liquidez.rendimiento import diferencia_porcentual, ganancia, tna_de_serie
 
 DATOS = Path(__file__).parent.parent / "datos"
 AZUL, VERDE, GRIS, ROJO = "#2563eb", "#16a34a", "#9ca3af", "#dc2626"
@@ -21,6 +22,14 @@ def pesos(x: float) -> str:
 
 def pct(x: float | None) -> str:
     return "-" if x is None else f"{x:.2%}".replace(".", ",")
+
+
+def pct_signo(x: float) -> str:
+    return f"{x:+.2%}".replace(".", ",").replace("-", "−")
+
+
+def pesos_signo(x: float) -> str:
+    return ("+" if x > 0 else "−" if x < 0 else "") + pesos(abs(x))
 
 
 # ---------- Datos ----------
@@ -225,13 +234,78 @@ base = alt.Chart(df_proy).encode(
 )
 marca_dia = alt.Chart(pd.DataFrame({"Día": [dias]})).mark_rule(color=GRIS, strokeDash=[4, 4]).encode(x="Día:Q")
 puntos_n = base.transform_filter(alt.datum["Día"] == dias).mark_point(filled=True, size=80)
-etiquetas_n = base.transform_filter((alt.datum["Día"] == dias) & (alt.datum["Opción"] == prop.elegida.instrumento)).mark_text(align="left" if dias < MAX_DIAS * 0.7 else "right",
-                                                                 dx=8 if dias < MAX_DIAS * 0.7 else -8, dy=-14,
-                                                                 fontSize=13, fontWeight="bold").encode(
-    text="Ganancia ($):N")
-st.altair_chart(base.mark_line() + marca_dia + puntos_n + etiquetas_n, width="stretch")
-st.caption(f"Con la propuesta ganás {pesos(ganancia(prop.monto, prop.elegida.tna, dias))} en {dias} días "
-           "(interés simple, sin reinvertir).")
+
+# Etiquetas de TODAS las opciones en el día elegido. Las opciones con la misma ganancia (ej. cauciones
+# a 1, 2 y 3 días con la misma tasa) van en una sola etiqueta, y las etiquetas se separan en vertical
+# para que no se encimen. Cada etiqueta tiene el color de su línea.
+g_prop = ganancia(prop.monto, prop.elegida.tna, dias)
+valores_n = [(o.instrumento, ganancia(prop.monto, o.tna, dias)) for o in opciones_aptas] + [("Sin invertir", 0.0)]
+grupos = agrupar_iguales(valores_n, tolerancia=0.5)
+y_tope = y_max * 1.1
+# El mínimo deja la etiqueta de "Sin invertir" apenas arriba de su línea (que está en 0).
+pos_y = separar_etiquetas([g for _, g in grupos], separacion=y_tope * 0.075, minimo=y_tope * 0.04,
+                          maximo=y_tope * 0.97)
+
+
+def nombre_grupo(nombres: list[str]) -> str:
+    """['CAUCION_1D', 'CAUCION_2D'] -> 'CAUCION 1D/2D' (más corto que repetir el prefijo)."""
+    if len(nombres) > 1 and all(n.startswith("CAUCION_") for n in nombres):
+        return "CAUCION " + "/".join(n.removeprefix("CAUCION_") for n in nombres)
+    return " / ".join(nombres)
+
+
+def texto_etiqueta(nombres: list[str], g: float) -> str:
+    nombre = nombre_grupo(nombres)
+    if prop.elegida.instrumento in nombres:
+        return f"{nombre}: {pesos(g)} (propuesta)"
+    dif = diferencia_porcentual(g, g_prop)
+    return f"{nombre}: {pesos(g)}" + (f" ({pct_signo(dif)})" if dif is not None else "")
+
+
+# Las rectas suben hacia la derecha, así que a la izquierda del día elegido el espacio de arriba
+# está libre: ahí van las etiquetas. Con pocos días no entran y van a la derecha.
+a_la_izquierda = dias >= 35
+df_etq = pd.DataFrame([{"Día": dias, "y": y, "Opción": nombres[0], "texto": texto_etiqueta(nombres, g)}
+                       for (nombres, g), y in zip(grupos, pos_y)])
+estilo = dict(align="right" if a_la_izquierda else "left", dx=-10 if a_la_izquierda else 10, dy=-6, fontSize=12,
+              fontWeight="bold")
+etq_base = alt.Chart(df_etq).encode(x="Día:Q", y="y:Q", text="texto:N")
+# Primero un borde blanco grueso (halo) y arriba el texto de color: se lee aunque pase sobre una línea.
+halo = etq_base.mark_text(**estilo, stroke="white", strokeWidth=5, strokeJoin="round")
+etiquetas_n = halo + etq_base.mark_text(**estilo).encode(
+    color=alt.Color("Opción:N", scale=alt.Scale(domain=nombres_proy, range=colores_proy), legend=None))
+st.altair_chart((base.mark_line() + marca_dia + puntos_n + etiquetas_n).properties(height=420), width="stretch")
+st.caption(f"Con la propuesta ganás {pesos(g_prop)} en {dias} días (interés simple, sin reinvertir). "
+           "Entre paréntesis, cuánto más (+) o menos (−) gana cada opción comparada con la propuesta.")
+
+# Tabla con todas las opciones en el día elegido.
+def dif_texto(g: float) -> str:
+    d = diferencia_porcentual(g, g_prop)
+    return "-" if d is None else pct_signo(d)
+
+
+filas_dif = []
+for o in sorted(opciones_aptas, key=lambda o: o.tna, reverse=True):
+    g = ganancia(prop.monto, o.tna, dias)
+    es_prop = o.instrumento == prop.elegida.instrumento
+    filas_dif.append({"Opción": ("⭐ " if es_prop else "") + o.instrumento,
+                      "TNA": o.tna, f"Ganancia en {dias} días": pesos(g),
+                      "Diferencia vs. propuesta ($)": "propuesta" if es_prop else pesos_signo(g - g_prop),
+                      "Diferencia vs. propuesta (%)": "propuesta" if es_prop else dif_texto(g)})
+filas_dif.append({"Opción": "Sin invertir", "TNA": 0.0, f"Ganancia en {dias} días": pesos(0),
+                  "Diferencia vs. propuesta ($)": pesos_signo(-g_prop),
+                  "Diferencia vs. propuesta (%)": dif_texto(0.0)})
+st.dataframe(pd.DataFrame(filas_dif), hide_index=True, width="stretch", column_config={
+    "TNA": st.column_config.NumberColumn(format="percent"),
+})
+st.markdown(
+    "La **diferencia porcentual** compara la ganancia de cada opción con la de la propuesta en el mismo plazo. "
+    "Por ejemplo, +2% quiere decir que esa opción gana 2% **más** que la propuesta (no 2 puntos de tasa). "
+    "Como el interés es simple, el porcentaje es el mismo para cualquier cantidad de días: solo depende de las TNA."
+)
+st.latex(r"\Delta\% = \frac{G_{opción} - G_{propuesta}}{G_{propuesta}} = \frac{TNA_{opción} - TNA_{propuesta}}{TNA_{propuesta}}")
+st.caption("Una opción puede ganar un poco más que la propuesta y no ser elegida: la caución tiene que superar "
+           "al money market por el umbral, porque inmoviliza la plata durante el plazo.")
 
 with st.expander("📐 Fórmulas que usa el gestor"):
     st.markdown("Rendimiento de un FCI a partir del valor de cuotaparte (VCP) en $n$ días:")
