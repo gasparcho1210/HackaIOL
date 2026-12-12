@@ -1,0 +1,169 @@
+{
+  "fecha": "2026-12-12",
+  "nota": "Datos reales del MCP de IOL. Sábado: caución sin tasa. Saldo real en $0.",
+  "get_balance": {
+    "arg_ars": {
+      "totals": {
+        "t0": 0,
+        "t1": 0,
+        "t2": 0,
+        "t3": 0
+      },
+      "available": {
+        "t0": 0,
+        "t1": 0,
+        "t2": 0,
+        "t3": 0
+      },
+      "committed": {
+        "t0": 0,
+        "t1": 0,
+        "t2": 0,
+        "t3": 0
+      },
+      "available_for_withdrawal": 0
+    }
+  },
+  "get_caucion_rates": [
+    {
+      "days": 1,
+      "due_date": "2026-12-15",
+      "rate": null,
+      "min_amount": 100000
+    },
+    {
+      "days": 2,
+      "due_date": "2026-12-16",
+      "rate": null,
+      "min_amount": 100000
+    },
+    {
+      "days": 3,
+      "due_date": "2026-12-17",
+      "rate": null,
+      "min_amount": 100000
+    }
+  ],
+  "get_fci_funds": [
+    {
+      "description": "Premier Renta Corto Plazo En Pesos",
+      "fciType": "plazo_fijo_pesos",
+      "asset": "PRCPPEB",
+      "operable": true
+    },
+    {
+      "description": "Adcap Ahorro Pesos Fondo De Dinero",
+      "fciType": "plazo_fijo_pesos",
+      "asset": "ADRDOLA",
+      "operable": true
+    },
+    {
+      "description": "FCI MABRA BAVSA PESOS PLUS",
+      "fciType": "plazo_fijo_pesos",
+      "asset": "BAVPESA",
+      "operable": true
+    },
+    {
+      "description": "IOL Cash Management",
+      "fciType": "renta_fija_pesos",
+      "asset": "IOLCAMA",
+      "operable": true
+    },
+    {
+      "description": "Premier Renta Plus En Pesos",
+      "fciType": "renta_fija_pesos",
+      "asset": "PRPLPEB",
+      "operable": true
+    }
+  ],
+  "historias_fci": {
+    "PRCPPEB": [
+      [
+        "2026-11-11",
+        171.71871
+      ],
+      [
+        "2026-11-20",
+        172.500949
+      ],
+      [
+        "2026-11-27",
+        173.098947
+      ],
+      [
+        "2026-12-04",
+        173.709006
+      ],
+      [
+        "2026-12-11",
+        174.348994
+      ]
+    ],
+    "ADRDOLA": [
+      [
+        "2026-11-11",
+        19.61296
+      ],
+      [
+        "2026-11-20",
+        19.708326
+      ],
+      [
+        "2026-11-27",
+        19.781193
+      ],
+      [
+        "2026-12-04",
+        19.856572
+      ],
+      [
+        "2026-12-11",
+        19.931783
+      ]
+    ],
+    "IOLCAMA": [
+      [
+        "2026-11-11",
+        12.614155
+      ],
+      [
+        "2026-11-20",
+        12.674452
+      ],
+      [
+        "2026-11-27",
+        12.733191
+      ],
+      [
+        "2026-12-04",
+        12.815083
+      ],
+      [
+        "2026-12-11",
+        12.830271
+      ]
+    ],
+    "PRPLPEB": [
+      [
+        "2026-11-11",
+        190.757736
+      ],
+      [
+        "2026-11-20",
+        192.153333
+      ],
+      [
+        "2026-11-27",
+        193.060324
+      ],
+      [
+        "2026-12-04",
+        194.300464
+      ],
+      [
+        "2026-12-11",
+        194.178099
+      ]
+    ]
+  }
+}
