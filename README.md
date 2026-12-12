@@ -103,8 +103,8 @@ en el nombre y en el contenido.
 | Radar de noticias | `datos/noticias/snapshot_<AAAA-MM-DD>_<HH>h<MM>.json` | cartera, eventos corporativos y noticias clasificadas | [prompts/radar_noticias.md](prompts/radar_noticias.md) (en una sesión nueva) |
 
 ```
-datos/snapshot_2026-12-12_12h23.json
-{ "fecha": "2026-12-12", "hora": "12:23", "nota": "...", "get_balance": {...},
+datos/snapshot_2026-12-12_13h25.json
+{ "fecha": "2026-12-12", "hora": "13:25", "nota": "...", "get_balance": {...},
   "get_caucion_rates": [...], "get_fci_funds": [...], "historias_fci": {...} }
 
 datos/noticias/snapshot_2026-12-12_13h15.json
@@ -114,7 +114,14 @@ datos/noticias/snapshot_2026-12-12_13h15.json
                  "url": "https://...", "fuente": "...", "impacto": "negativo", "intensidad": 3 }] }
 ```
 
-Cada página lista sus snapshots del más nuevo al más viejo.
+Cada página lista sus snapshots del más nuevo al más viejo y abre el más nuevo.
+
+> **Saldo del simulador de IOL:** desde el 12/12/2026 13:25 la cuenta usa el simulador de IOL (solo se
+> accede por MCP/API). `get_balance` devuelve **$10.000.000 y USD 10.000** disponibles en T0, y la caución
+> tiene tasa (20% TNA en el simulador). El snapshot `datos/snapshot_2026-12-12_13h25.json` tiene esos datos y
+> la app lo abre por defecto con el saldo real activado. Ojo: con el **tope por operación** de $5.000.000 que
+> viene por defecto, el gestor propone invertir $5.000.000; subí el tope en la barra lateral para usar todo el
+> saldo libre. El snapshot de las 12:23 (saldo en $0, sábado sin tasa de caución) queda como ejemplo.
 
 > **Cartera de ejemplo:** la cuenta de IOL de la hackatón no tiene posiciones (`get_portfolio` devuelve
 > `positions: []`). El snapshot del radar usa 8 activos reales (GGAL, YPFD, PAMP, AL30 y los CEDEARs MELI,
@@ -125,7 +132,8 @@ Cada página lista sus snapshots del más nuevo al más viejo.
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q
-python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json --monto 1000000 --reserva 0
+python -m liquidez.cli datos/snapshot_2026-12-12_13h25.json --reserva 1000000          # saldo real del simulador
+python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json --monto 1000000 --reserva 0 # saldo simulado
 python -m noticias.cli datos/noticias/snapshot_2026-12-12_13h15.json --vida-media 14
 ```
 

@@ -47,3 +47,14 @@ def test_reserva_y_tope():
     bal = {"arg_ars": {"available": {"t0": 10_000_000}}}
     p = proponer(bal, [], SNAP["get_fci_funds"], HIST, Config(reserva_minima=1_000_000, monto_maximo=2_000_000))
     assert p.monto == 2_000_000
+
+
+def test_snapshot_simulador_usa_saldo_real_con_tope():
+    s = json.loads((Path(__file__).parent.parent / "datos" / "snapshot_2026-12-12_13h25.json").read_text(encoding="utf-8"))
+    h = {k: [tuple(x) for x in v] for k, v in s["historias_fci"].items()}
+    p = proponer(s["get_balance"], s["get_caucion_rates"], s["get_fci_funds"], h, Config(reserva_minima=1_000_000))
+    assert p.monto == 5_000_000  # saldo 10M - reserva 1M = 9M, con tope por operación de 5M
+    p = proponer(s["get_balance"], s["get_caucion_rates"], s["get_fci_funds"], h,
+                 Config(reserva_minima=1_000_000, monto_maximo=20_000_000))
+    assert p.monto == 9_000_000
+    assert p.elegida.instrumento == "ADRDOLA"  # caución 20% no supera al money market por 1,5 pp
