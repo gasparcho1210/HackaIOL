@@ -1,0 +1,134 @@
+{
+  "fecha": "2026-12-12",
+  "hora": "14:12",
+  "nota": "Cartera de EJEMPLO (la misma del radar): la cuenta de IOL no tiene posiciones. Precios de get_asset_quote (simulador de IOL, 12/12/2026 14:07-14:11). Balances de SEC EDGAR (API XBRL companyconcept): 10-K para los CEDEARs y 20-F para GGAL, YPF y PAMP, que también cotizan en EE.UU. como ADR. yfinance y CNV no se pudieron usar desde esta sesión (red bloqueada).",
+  "tipo_cambio": {
+    "ccl": 1823.7,
+    "fuente": "AAPL en pesos / AAPLC en dólar cable, las dos de get_asset_quote (BCBA, T1)",
+    "precio_ars": 29854.1,
+    "precio_usd_cable": 16.37
+  },
+  "cartera": [
+    {"ticker": "GGAL", "cantidad": 300},
+    {"ticker": "YPFD", "cantidad": 250},
+    {"ticker": "PAMP", "cantidad": 200},
+    {"ticker": "AL30", "cantidad": 2000},
+    {"ticker": "MELI", "cantidad": 60},
+    {"ticker": "AAPL", "cantidad": 40},
+    {"ticker": "NVDA", "cantidad": 120},
+    {"ticker": "KO", "cantidad": 25}
+  ],
+  "empresas": [
+    {
+      "ticker": "GGAL", "nombre": "Grupo Financiero Galicia", "tipo": "accion", "sector": "banco",
+      "precio_local_ars": 4945.28,
+      "exterior": {"ticker": "GGAL", "mercado": "NASDAQ", "precio_usd": 28.06, "acciones_por_unidad": 10},
+      "balance": {
+        "fuente": "SEC EDGAR 20-F (NIIF)", "cik": "0001114700", "accn": "0001114700-25-000049",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001114700&type=20-F",
+        "moneda": "ARS", "cierre": "2024-12-31", "cierre_anterior": "2023-12-31",
+        "acciones": 1483089000,
+        "acciones_nota": "Promedio ponderado de acciones de 2024 (ifrs-full:WeightedAverageShares). EDGAR no devolvió el dato de acciones en circulación.",
+        "actual": {"resultado_neto": 1624744805000, "patrimonio_neto": 6063585599000, "pasivo": 26454235292000, "activo": 32517979372000},
+        "anterior": {"resultado_neto": 734238287000, "patrimonio_neto": 4392630487000},
+        "nota": "Banco: no tiene ventas ni margen bruto. Es el último 20-F en EDGAR (no hay 20-F de 2025). Pesos de diciembre de 2024 (ajuste por inflación NIC 29)."
+      }
+    },
+    {
+      "ticker": "YPFD", "nombre": "YPF", "tipo": "accion", "sector": "energia",
+      "precio_local_ars": 5841.08,
+      "exterior": {"ticker": "YPF", "mercado": "NYSE", "precio_usd": 32.97, "acciones_por_unidad": 1},
+      "balance": {
+        "fuente": "SEC EDGAR 20-F (NIIF)", "cik": "0000904851", "accn": "0001193125-26-126363",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000904851&type=20-F",
+        "moneda": "USD", "cierre": "2025-12-31", "cierre_anterior": "2024-12-31",
+        "acciones": 393312793,
+        "actual": {"ingresos": 18448000000, "ganancia_bruta": 5100000000, "resultado_operativo": 1740000000, "resultado_neto": -826000000, "patrimonio_neto": 10814000000, "pasivo": 18395000000, "activo": 29439000000},
+        "anterior": {"ingresos": 19293000000, "resultado_neto": 2348000000, "patrimonio_neto": 11652000000},
+        "nota": "YPF presenta el 20-F en dólares desde 2022."
+      }
+    },
+    {
+      "ticker": "PAMP", "nombre": "Pampa Energía", "tipo": "accion", "sector": "energia",
+      "precio_local_ars": 4404.93,
+      "exterior": {"ticker": "PAM", "mercado": "NYSE", "precio_usd": 63.22, "acciones_por_unidad": 25},
+      "balance": {
+        "fuente": "SEC EDGAR 20-F (NIIF)", "cik": "0001469395", "accn": "0001292814-25-001504",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001469395&type=20-F",
+        "moneda": "USD", "cierre": "2024-12-31", "cierre_anterior": "2023-12-31",
+        "acciones": 1359606137,
+        "acciones_nota": "Acciones en circulación al 31/12/2025 (dei del 20-F 2025).",
+        "actual": {"ingresos": 1876000000, "ganancia_bruta": 597000000, "resultado_operativo": 440000000, "resultado_neto": 619000000, "patrimonio_neto": 3286000000, "pasivo": 3050000000, "activo": 6345000000},
+        "anterior": {"ingresos": 1732000000, "resultado_neto": 302000000, "patrimonio_neto": 2404000000},
+        "nota": "EDGAR etiqueta el patrimonio en ARS, pero activo − pasivo = 3.295 millones de USD: es un error de etiqueta y el dato está en USD. Los conceptos NIIF del 20-F 2025 no están en la API, así que se usa 2024."
+      }
+    },
+    {
+      "ticker": "MELI", "nombre": "MercadoLibre", "tipo": "cedear", "sector": "comercio electronico",
+      "precio_local_ars": 21281.74, "cedears_por_accion": 120,
+      "exterior": {"ticker": "MELI", "mercado": "NASDAQ", "precio_usd": 1464.49, "acciones_por_unidad": 1},
+      "balance": {
+        "fuente": "SEC EDGAR 10-K (US GAAP)", "cik": "0001099590", "accn": "0001099590-26-000006",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001099590&type=10-K",
+        "moneda": "USD", "cierre": "2025-12-31", "cierre_anterior": "2024-12-31",
+        "acciones": 50697182,
+        "actual": {"ingresos": 28893000000, "ganancia_bruta": 12858000000, "resultado_operativo": 3201000000, "resultado_neto": 1997000000, "patrimonio_neto": 6748000000, "pasivo": 35919000000, "activo": 42667000000},
+        "anterior": {"ingresos": 20777000000, "resultado_neto": 1911000000, "patrimonio_neto": 4351000000}
+      }
+    },
+    {
+      "ticker": "AAPL", "nombre": "Apple", "tipo": "cedear", "sector": "tecnologia",
+      "precio_local_ars": 29854.1, "cedears_por_accion": 20,
+      "exterior": {"ticker": "AAPL", "mercado": "NASDAQ", "precio_usd": 339.57, "acciones_por_unidad": 1},
+      "balance": {
+        "fuente": "SEC EDGAR 10-K (US GAAP)", "cik": "0000320193", "accn": "0000320193-26-000026",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000320193&type=10-K",
+        "moneda": "USD", "cierre": "2026-09-26", "cierre_anterior": "2025-09-27",
+        "acciones": 14594180000,
+        "acciones_nota": "Acciones en circulación al 17/07/2026 (dei del último 10-Q).",
+        "actual": {"ingresos": 478834000000, "costo_ventas": 245232000000, "resultado_operativo": 158063000000, "resultado_neto": 132175000000, "patrimonio_neto": 112093000000, "pasivo": 292455000000, "activo": 404548000000},
+        "anterior": {"ingresos": 416161000000, "resultado_neto": 112010000000, "patrimonio_neto": 73733000000}
+      }
+    },
+    {
+      "ticker": "NVDA", "nombre": "Nvidia", "tipo": "cedear", "sector": "tecnologia",
+      "precio_local_ars": 9408.56, "cedears_por_accion": 24,
+      "exterior": {"ticker": "NVDA", "mercado": "NASDAQ", "precio_usd": 127.99, "acciones_por_unidad": 1},
+      "balance": {
+        "fuente": "SEC EDGAR 10-K (US GAAP)", "cik": "0001045810", "accn": "0001045810-26-000021",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001045810&type=10-K",
+        "moneda": "USD", "cierre": "2026-01-25", "cierre_anterior": "2025-01-26",
+        "acciones": 24000000000,
+        "acciones_nota": "Acciones en circulación al 07/12/2026 (dei del 10-Q presentado tarde).",
+        "actual": {"ingresos": 215938000000, "ganancia_bruta": 153463000000, "resultado_operativo": 130387000000, "resultado_neto": 120067000000, "patrimonio_neto": 157293000000, "pasivo": 49510000000, "activo": 206803000000},
+        "anterior": {"ingresos": 130497000000, "resultado_neto": 72880000000, "patrimonio_neto": 79327000000}
+      }
+    },
+    {
+      "ticker": "KO", "nombre": "Coca-Cola", "tipo": "cedear", "sector": "consumo",
+      "precio_local_ars": 32444.2, "cedears_por_accion": 5,
+      "exterior": {"ticker": "KO", "mercado": "NYSE", "precio_usd": 93.47, "acciones_por_unidad": 1},
+      "balance": {
+        "fuente": "SEC EDGAR 10-K (US GAAP)", "cik": "0000021344", "accn": "0001628280-26-010047",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000021344&type=10-K",
+        "moneda": "USD", "cierre": "2025-12-31", "cierre_anterior": "2024-12-31",
+        "acciones": 4301902335,
+        "acciones_nota": "Acciones en circulación al 26/10/2026 (dei del último 10-Q).",
+        "actual": {"ingresos": 47941000000, "ganancia_bruta": 29544000000, "resultado_operativo": 13762000000, "resultado_neto": 13107000000, "patrimonio_neto": 32169000000, "activo": 104816000000},
+        "anterior": {"ingresos": 47061000000, "resultado_neto": 10631000000, "patrimonio_neto": 24856000000},
+        "nota": "Coca-Cola no informa el pasivo total en XBRL: se calcula como activo − patrimonio neto."
+      }
+    }
+  ],
+  "bonos": [
+    {
+      "ticker": "AL30", "nombre": "Bonar 2030 (ley local)",
+      "motivo": "Es un bono soberano: no tiene balance. Se mira con su rendimiento y su duración.",
+      "get_fixed_income_analytics": {
+        "precio_sucio": 84400.03, "precio_limpio": 84059.49, "paridad": 0.7926, "tir": 0.1626, "tem": 0.01246,
+        "current_yield": 0.00948, "duration_modificada": 1.3941, "duration_macaulay": 1.6208,
+        "valor_residual": 56, "vencimiento": "2030-07-09", "proximo_pago": "2027-01-11", "proximo_flujo": 8.24
+      }
+    }
+  ]
+}
