@@ -9,6 +9,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from cartera.pagina import avisar_sin_datos
+from cartera.real import aplicar_balances, real_activa
 from balances.analisis import REFERENCIAS, ConfigBalances, analizar, leer_snapshot
 
 DATOS = Path(__file__).parent.parent / "datos" / "balances"
@@ -76,6 +78,13 @@ try:
         st.stop()
 except (ValueError, UnicodeDecodeError) as e:
     st.error(f"No pude leer el snapshot: {e}")
+    st.stop()
+# Cartera real (si está activa): solo las empresas que tenés, con tus cantidades.
+real = real_activa(st.session_state)
+avisar_sin_datos(real, None, snap, ("balances",))
+snap = aplicar_balances(snap, real)
+if real is not None and not snap["empresas"] and not snap.get("bonos"):
+    st.info("Ninguna tenencia de tu cartera real tiene balance en el snapshot todavía.")
     st.stop()
 
 st.sidebar.header("2. Controles")

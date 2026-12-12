@@ -1,0 +1,204 @@
+{
+  "fecha": "2026-12-12",
+  "hora": "17:08",
+  "nota": "Cartera REAL del simulador de IOL, sacada con get_portfolio (MCP en solo lectura), después de las primeras compras desde la app.",
+  "get_portfolio": {
+    "country": "ARG",
+    "currency": "ARS",
+    "exchange_rate": 1652.742721501662,
+    "available_balance": 19096022.06,
+    "pending_operations": 0,
+    "accredited_in_balance": 0,
+    "portfolio_valuation": 7416861.38,
+    "portfolio_gain_amount": -2447.24,
+    "portfolio_gain_pct": -0.03,
+    "total_valuation": 26512883.43,
+    "balances": {
+      "arg_ars": {
+        "totals": {
+          "t0": 2568594.84,
+          "t1": 0,
+          "t2": 0,
+          "t3": 0
+        },
+        "available": {
+          "t0": 2568594.84,
+          "t1": 0,
+          "t2": 0,
+          "t3": 0
+        },
+        "committed": {
+          "t0": 0,
+          "t1": 0,
+          "t2": 0,
+          "t3": 0
+        },
+        "available_for_withdrawal": 2568594.84
+      },
+      "arg_usd": {
+        "totals": {
+          "t0": 10000,
+          "t1": 0,
+          "t2": 0,
+          "t3": 0
+        },
+        "available": {
+          "t0": 10000,
+          "t1": 0,
+          "t2": 0,
+          "t3": 0
+        },
+        "committed": {
+          "t0": 0,
+          "t1": 0,
+          "t2": 0,
+          "t3": 0
+        },
+        "available_for_withdrawal": 10000
+      },
+      "eeuu_usd": null
+    },
+    "positions": [
+      {
+        "quantity": 250839.2077,
+        "committed": 0,
+        "daily_change_pct": 0.0096,
+        "lot_price": 19.93369,
+        "asset": {
+          "symbol": "ADRDOLA",
+          "description": "Adcap Ahorro Pesos Fondo De Dinero",
+          "market": "BCBA",
+          "type": "Fondo Común de Inversión",
+          "currency": "ARS",
+          "units_per_lot": 1,
+          "country": "ARG",
+          "term": "T0"
+        },
+        "immediate_available": 250839.2077,
+        "average_entry_lot_price": 19.933088,
+        "quoted_at": "2026-12-12T15:47:26.424000-03:00",
+        "valuation": 5000151.006137413,
+        "valuation_status": "Exact",
+        "gain_amount": 151.0052030354,
+        "gain_pct": 0.0030201040601436167,
+        "parent_asset": null,
+        "due_date": null,
+        "days_to_expiry": null,
+        "weight_pct": 67.42,
+        "unit_price": 19.93369
+      },
+      {
+        "quantity": 15,
+        "committed": 0,
+        "daily_change_pct": -2.7357,
+        "lot_price": 32350.12,
+        "asset": {
+          "symbol": "KO",
+          "description": "Cedear The Coca Cola Company",
+          "market": "BCBA",
+          "type": "CEDEARS",
+          "currency": "ARS",
+          "units_per_lot": 1,
+          "country": "ARG",
+          "term": "T1"
+        },
+        "immediate_available": 15,
+        "average_entry_lot_price": 32295.91,
+        "quoted_at": "2026-12-12T17:07:48.656000-03:00",
+        "valuation": 485425.65,
+        "valuation_status": "Exact",
+        "gain_amount": 987,
+        "gain_pct": 0.20374096905769182,
+        "parent_asset": null,
+        "due_date": null,
+        "days_to_expiry": null,
+        "weight_pct": 6.54,
+        "unit_price": 32350.12
+      },
+      {
+        "quantity": 23,
+        "committed": 0,
+        "daily_change_pct": -0.0985,
+        "lot_price": 21299,
+        "asset": {
+          "symbol": "MELI",
+          "description": "Cedear Mercadolibre Inc.",
+          "market": "BCBA",
+          "type": "CEDEARS",
+          "currency": "ARS",
+          "units_per_lot": 1,
+          "country": "ARG",
+          "term": "T1"
+        },
+        "immediate_available": 23,
+        "average_entry_lot_price": 21292.99,
+        "quoted_at": "2026-12-12T17:07:26.533000-03:00",
+        "valuation": 490222,
+        "valuation_status": "Exact",
+        "gain_amount": 483.23,
+        "gain_pct": 0.0986709710566717,
+        "parent_asset": null,
+        "due_date": null,
+        "days_to_expiry": null,
+        "weight_pct": 6.61,
+        "unit_price": 21299
+      },
+      {
+        "quantity": 52,
+        "committed": 0,
+        "daily_change_pct": 1.9506,
+        "lot_price": 9583.36,
+        "asset": {
+          "symbol": "NVDA",
+          "description": "Cedear Nvidia Corporation",
+          "market": "BCBA",
+          "type": "CEDEARS",
+          "currency": "ARS",
+          "units_per_lot": 1,
+          "country": "ARG",
+          "term": "T1"
+        },
+        "immediate_available": 52,
+        "average_entry_lot_price": 9578.88,
+        "quoted_at": "2026-12-12T17:08:04.751000-03:00",
+        "valuation": 497588.52,
+        "valuation_status": "Exact",
+        "gain_amount": -513.24,
+        "gain_pct": -0.10303918620966125,
+        "parent_asset": null,
+        "due_date": null,
+        "days_to_expiry": null,
+        "weight_pct": 6.71,
+        "unit_price": 9583.36
+      },
+      {
+        "quantity": 212,
+        "committed": 0,
+        "daily_change_pct": -0.1616,
+        "lot_price": 4442.81,
+        "asset": {
+          "symbol": "PAMP",
+          "description": "Pampa Energía",
+          "market": "BCBA",
+          "type": "ACCIONES",
+          "currency": "ARS",
+          "units_per_lot": 1,
+          "country": "ARG",
+          "term": "T1"
+        },
+        "immediate_available": 212,
+        "average_entry_lot_price": 4467.12,
+        "quoted_at": "2026-12-12T17:07:59.373000-03:00",
+        "valuation": 943474.2,
+        "valuation_status": "Exact",
+        "gain_amount": -3555.24,
+        "gain_pct": -0.3754096599151131,
+        "parent_asset": null,
+        "due_date": null,
+        "days_to_expiry": null,
+        "weight_pct": 12.72,
+        "unit_price": 4442.81
+      }
+    ]
+  }
+}

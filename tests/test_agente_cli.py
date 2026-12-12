@@ -165,3 +165,25 @@ def test_links_de_reglamento_raros_se_descartan(falso):
     falso(resultado={"resultados": [{"id": FCI.id, "estado": "pendiente_confirmacion",
                                      "link_reglamento": "https://iolinversiones.com.falso.ru/fci"}]})
     assert "link_reglamento" not in ac.validar(pedido(FCI)).resultados[0]
+
+
+def test_leer_portfolio_solo_tiene_get_portfolio(falso, tmp_path):
+    from cartera.real import cargar, guardar
+    pf = {"positions": [{"quantity": 3, "valuation": 300, "unit_price": 100,
+                         "asset": {"symbol": "KO", "type": "CEDEARS"}}],
+          "balances": {"arg_ars": {"available": {"t0": 1000}}}}
+    f = falso(stdout=json.dumps({"type": "result", "subtype": "success",
+                                 "result": "```json\n" + json.dumps(pf) + "\n```"}))
+    assert ac.leer_portfolio() == pf
+    cmd, _ = f.llamadas[0]
+    assert next(a for a in cmd if a.startswith("--allowedTools=")) == "--allowedTools=mcp__iol__get_portfolio"
+    guardar(tmp_path, pf, datetime(2026, 12, 12, 17, 30))
+    c = cargar(tmp_path)
+    assert c.archivo == "snapshot_2026-12-12_17h30.json" and c.posiciones["KO"].cantidad == 3
+
+
+@pytest.mark.parametrize("resultado", ['{"error": "no autorizado"}', '{"sin": "positions"}', "nada"])
+def test_leer_portfolio_con_errores(falso, resultado):
+    falso(stdout=json.dumps({"type": "result", "subtype": "success", "result": resultado}))
+    with pytest.raises(ac.AgenteNoDisponible):
+        ac.leer_portfolio()

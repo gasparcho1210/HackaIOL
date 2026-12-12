@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 
 from .alertas import ConfigAlertas, armar_alertas
+from cartera.real import cargar as cargar_real, efectiva
+
 from .datos import cargar_fuentes
 from .destinatarios import CANALES, Destinatario, cargar, filtrar
 from .envio import Credenciales, Registro, Transporte, armar_mensaje, credenciales, credenciales_telegram, enviar, leer_env
@@ -107,7 +109,11 @@ def correr(rutas: Rutas, ahora: datetime, dias_repetir: int = 7, cfg: ConfigAler
         corrida.error = f"La configuración de notificaciones está mal: {e}"
         return corrida
 
-    fuentes, avisos = cargar_fuentes(rutas.datos)
+    try:   # misma regla que la app en "auto": la cartera real si tiene activos, si no la de ejemplo
+        real = efectiva("auto", cargar_real(rutas.datos))
+    except ValueError:
+        real = None
+    fuentes, avisos = cargar_fuentes(rutas.datos, real=real)
     corrida.avisos = avisos
     corrida.fecha_datos = fuentes.fecha.isoformat()
     alertas = armar_alertas(fuentes, cfg)

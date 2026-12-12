@@ -226,3 +226,37 @@ def _ultimo_json(texto: str) -> dict | None:
         if isinstance(d, dict) and isinstance(d.get("resultados"), list):
             return d
     return None
+
+
+TIEMPO_CARTERA = 120
+
+
+def _json_en_texto(texto: str) -> dict | None:
+    partes = texto.split("```")
+    candidatos = [p[4:] if p.startswith("json") else p for p in partes[1::2]] + [texto]
+    for c in reversed(candidatos):
+        try:
+            d = json.loads(c.strip())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(d, dict):
+            return d
+    return None
+
+
+def leer_portfolio(cwd: Path | None = None) -> dict:
+    """Pide get_portfolio al MCP de IOL con Claude Code. Solo tiene esa herramienta (lectura).
+
+    Devuelve el dict de get_portfolio. Lanza AgenteNoDisponible si no se puede.
+    """
+    prompt = ("Llamá UNA vez a get_portfolio del MCP de IOL (country argentina, currency ARS). No llames a ninguna "
+              "otra herramienta. Respondé SOLO con la respuesta de get_portfolio tal cual, en un bloque ```json, sin "
+              "cambiar números ni agregar texto. Si la herramienta falla, respondé {\"error\": \"<motivo>\"}.")
+    datos = correr(prompt, herramientas(["get_portfolio"]), TIEMPO_CARTERA, cwd)
+    pf = _json_en_texto(str(datos.get("result", "")))
+    if pf is None or "error" in pf:
+        motivo = _linea((pf or {}).get("error", "no devolvió el JSON de la cartera"), 200)
+        raise AgenteNoDisponible(f"No pude leer la cartera: {motivo}")
+    if not isinstance(pf.get("positions"), list):
+        raise AgenteNoDisponible("La respuesta de get_portfolio no tiene la lista 'positions'.")
+    return pf

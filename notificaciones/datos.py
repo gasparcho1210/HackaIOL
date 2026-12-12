@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from balances.analisis import analizar, leer_snapshot as leer_balances
+from cartera.real import CarteraReal, aplicar_balances, aplicar_radar
 from liquidez.gestor import Config, proponer
 from noticias.radar import armar_radar, leer_snapshot as leer_radar
 from resumen.puntaje import armar_resumen, leer_snapshot_precios
@@ -23,8 +24,13 @@ def _texto(p: Path | None) -> str | None:
 
 
 def cargar_fuentes(datos: Path, radar: Path | None = None, balances: Path | None = None,
-                   precios: Path | None = None, liquidez: Path | None = None) -> tuple[Fuentes, list[str]]:
-    """Usa el último snapshot de cada módulo, salvo que se pase otro. Devuelve (fuentes, avisos)."""
+                   precios: Path | None = None, liquidez: Path | None = None,
+                   real: CarteraReal | None = None) -> tuple[Fuentes, list[str]]:
+    """Usa el último snapshot de cada módulo, salvo que se pase otro. Devuelve (fuentes, avisos).
+
+    Con `real` (la cartera real de IOL), los pesos, puntajes y alertas son solo de lo que tenés, y el saldo libre
+    sale de get_portfolio.
+    """
     radar = radar or ultimo(datos / "noticias")
     balances = balances or ultimo(datos / "balances")
     precios = precios or ultimo(datos / "precios")
@@ -32,11 +38,11 @@ def cargar_fuentes(datos: Path, radar: Path | None = None, balances: Path | None
     avisos: list[str] = []
     r = an = pre = prop = saldo = None
     try:
-        r = armar_radar(leer_radar(_texto(radar))) if radar else None
+        r = armar_radar(aplicar_radar(leer_radar(_texto(radar)), real)) if radar else None
     except ValueError as e:
         avisos.append(f"Radar de noticias: {e}")
     try:
-        an = analizar(leer_balances(_texto(balances))) if balances else None
+        an = analizar(aplicar_balances(leer_balances(_texto(balances)), real)) if balances else None
     except ValueError as e:
         avisos.append(f"Análisis de balances: {e}")
     try:
@@ -47,8 +53,9 @@ def cargar_fuentes(datos: Path, radar: Path | None = None, balances: Path | None
         try:
             snap = json.loads(_texto(liquidez))
             historias = {k: [tuple(x) for x in v] for k, v in snap["historias_fci"].items()}
-            saldo = float(snap["get_balance"]["arg_ars"]["available"]["t0"])
-            prop = proponer(snap["get_balance"], snap["get_caucion_rates"], snap["get_fci_funds"], historias, Config())
+            balance = real.balances if real is not None and real.balances else snap["get_balance"]
+            saldo = float(balance["arg_ars"]["available"]["t0"])
+            prop = proponer(balance, snap["get_caucion_rates"], snap["get_fci_funds"], historias, Config())
         except (ValueError, KeyError, TypeError) as e:
             avisos.append(f"Gestor de liquidez: no pude leer el snapshot ({e!r})")
     res = armar_resumen(r, an, pre) if r else None
