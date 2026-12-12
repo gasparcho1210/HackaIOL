@@ -75,7 +75,9 @@ liquidez/               regla de decisión, fórmulas de rendimiento y CLI del g
 noticias/               puntajes, alertas, agenda, controles de seguridad y CLI del radar
 balances/               ratios, controles de conversión y moneda, y CLI del análisis de balances
 resumen/                puntaje por tenencia (noticias + balance + precio) y alertas
-notificaciones/         alertas que piden una acción, números y preferencias, envío (Twilio / Meta / demo) y anti-spam
+notificaciones/         alertas que piden una acción, destinatarios y preferencias, envío (Twilio / Meta / Telegram / demo), anti-spam y envío automático
+enviar_alertas.py       manda las alertas nuevas sin abrir la app (lo corre el Programador de tareas)
+scripts/                programar_alertas.ps1 y .bat: registran o quitan la tarea de Windows
 operaciones/            pedidos de orden, controles, recomendaciones, prompt para el agente y registro
 datos/                  snapshots (ver docs/snapshots.md)
 prompts/                prompts para sacar snapshots con Claude y para operar con el agente

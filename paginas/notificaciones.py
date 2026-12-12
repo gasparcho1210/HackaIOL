@@ -16,6 +16,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from notificaciones.automatico import NOMBRE_TAREA, Rutas, leer_estado, tarea_windows
 from notificaciones.alertas import (EVENTOS, NOMBRE_PAGINA, ORDEN_PRIORIDAD, PRIORIDADES, TIPOS_INVERSION,
                                     ConfigAlertas, armar_alertas)
 from notificaciones.datos import cargar_fuentes
@@ -344,7 +345,71 @@ with v2:
         registro.olvidar(d.clave)
         st.rerun()
 
-# ---------- 5. Configuración ----------
+# ---------- 5. Envío automático ----------
+st.subheader("5. Envío automático")
+st.markdown(
+    "Sin abrir la app, el script `enviar_alertas.py` hace lo mismo que **Enviar a todos los destinatarios activos**: "
+    "calcula las alertas, filtra por destinatario y manda **solo las nuevas** (con el mismo anti-spam). En Windows lo "
+    "corre el **Programador de tareas** cada 30 minutos (se puede cambiar)."
+)
+estado = leer_estado(Rutas(RAIZ))
+tarea = tarea_windows()
+a1, a2, a3 = st.columns(3)
+if tarea is None:
+    a1.metric("Tarea programada", "—", "solo se ve en Windows", delta_color="off", delta_arrow="off")
+elif tarea["existe"]:
+    a1.metric("Tarea programada", "✅ Activa", f"próxima: {tarea.get('proxima') or '?'}", delta_color="off",
+              delta_arrow="off")
+else:
+    a1.metric("Tarea programada", "⏸️ No programada", "ver cómo activarla abajo", delta_color="off", delta_arrow="off")
+if estado:
+    inicio = datetime.fromisoformat(estado["inicio"])
+    minutos = max(0, int((momento - inicio).total_seconds() // 60))
+    hace = f"hace {minutos} min" if minutos < 120 else f"hace {minutos // 60} h"
+    a2.metric("Última corrida", f"{inicio:%d/%m %H:%M}", hace, delta_color="off", delta_arrow="off")
+    texto_codigo = {0: "✅ Bien", 1: "⚠️ Falló algún envío", 2: "❌ No pudo correr"}.get(estado.get("codigo"), "?")
+    enviados = sum(x["estado"] in ("enviado", "demo") for x in estado.get("destinos", []))
+    a3.metric("Resultado", texto_codigo, f"{enviados} destinatarios con mensaje", delta_color="off", delta_arrow="off")
+    intervalo = estado.get("intervalo_min")
+    if intervalo and minutos > 2 * intervalo + 5:
+        st.warning(f"La última corrida fue {hace} y la tarea corre cada {intervalo} min: puede estar detenida "
+                   "(por ejemplo, si la computadora estuvo apagada o sin sesión abierta).")
+    if estado.get("error"):
+        st.error(estado["error"])
+    if estado.get("destinos"):
+        nombres = {"enviado": "✅ enviado", "demo": "🧪 demo", "nada_nuevo": "— nada nuevo", "pausado": "⏸️ pausado",
+                   "error": "❌ error"}
+        st.dataframe(pd.DataFrame([{
+            "Canal": f"{ICONO_CANAL.get(x['canal'], '')} {CANALES.get(x['canal'], x['canal'])}", "Destino": x["destino"],
+            "Alertas nuevas": x["alertas"], "Resultado": nombres.get(x["estado"], x["estado"]),
+            "Detalle": x["detalle"] if x["estado"] == "error" else "",
+        } for x in estado["destinos"]]), hide_index=True, width="stretch")
+else:
+    a2.metric("Última corrida", "nunca", "", delta_color="off", delta_arrow="off")
+    a3.metric("Resultado", "—", "", delta_color="off", delta_arrow="off")
+
+st.info(f"**Las alertas solo cambian cuando hay un snapshot nuevo.** Hoy se usan datos del "
+        f"{fuentes.fecha:%d/%m/%Y}. Si nadie saca un snapshot nuevo, el envío automático no tiene nada nuevo para "
+        "mandar (y el anti-spam evita repetir lo de siempre).")
+with st.expander("Cómo activarlo o quitarlo"):
+    st.markdown(f"""
+1. Guardá al menos un destinatario en esta página (el ejemplo del repo nunca se usa para enviar).
+2. Probá una corrida a mano, desde la carpeta del proyecto:
+   ```
+   .venv\\Scripts\\python enviar_alertas.py --demo
+   ```
+3. Programala (doble clic en `scripts\\programar_alertas.bat`, o en PowerShell):
+   ```
+   powershell -ExecutionPolicy Bypass -File scripts\\programar_alertas.ps1 -Minutos 30
+   ```
+   Crea la tarea **{NOMBRE_TAREA}**, que corre con tu usuario mientras tenés la sesión de Windows abierta.
+4. Para quitarla: `scripts\\programar_alertas.bat quitar`.
+
+El detalle de cada corrida queda en `datos/notificaciones/envio_automatico.log`, sin números ni tokens.
+Los umbrales del envío automático son los de fábrica (los de la barra lateral no se guardan).
+""")
+
+# ---------- 6. Configuración ----------
 with st.expander("Cómo configurar el envío (Telegram, Twilio o Meta)"):
     st.markdown("""
 Copiá `.env.example` a `.env` (está en `.gitignore`), completá el canal que quieras usar y reiniciá la app.
