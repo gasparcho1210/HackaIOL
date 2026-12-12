@@ -14,8 +14,8 @@
 | Dominio exacto y filtro por ruta | Que un dominio parecido o una columna de opinión no pasen | ✅ (`en_lista_blanca`) |
 | Claves de APIs solo en variables de entorno | Que una clave no quede en un snapshot, un aviso o el repo | ✅ (`Claves`, `bajar`) |
 | Sin saltear paywalls | Respetar los términos de uso de los medios | ✅ (solo título y resumen del RSS o la API) |
-| Credenciales de WhatsApp fuera del repo | Que un token no termine en GitHub | ✅ (`.env` en `.gitignore`, `.env.example` vacío) |
-| Números de WhatsApp fuera del repo y tapados | Privacidad de los destinatarios | ✅ (ver abajo) |
+| Credenciales de WhatsApp y Telegram fuera del repo | Que un token no termine en GitHub | ✅ (`.env` en `.gitignore`, `.env.example` vacío) |
+| Números y chats fuera del repo y tapados | Privacidad de los destinatarios | ✅ (ver abajo) |
 | Anti-spam de notificaciones | No mandar la misma alerta dos veces | ✅ (`Registro`) |
 | Operar con el agente: validar primero y confirmar cada orden | Que nada se ejecute sin que el usuario lo vea | ✅ (ver abajo) |
 | Tope por operación, reserva mínima y lista de permitidos en cada pedido | Acotar el daño de un error | ✅ (`operaciones/ordenes.py`) |
@@ -83,16 +83,17 @@ un medio confiable puede citar un texto malicioso, o un comentario de lector pue
 
 ## Privacidad de los números
 
-Un número de WhatsApp es un dato personal. La página de notificaciones lo trata así:
+Un número de WhatsApp o un chat_id de Telegram es un dato personal. La página de notificaciones los trata así:
 
 | Dónde | Qué se guarda |
 |---|---|
-| `datos/notificaciones/config.json` | El número completo y sus preferencias. Está en `.gitignore`: queda solo en tu máquina. |
-| `datos/notificaciones/config.ejemplo.json` (en el repo) | Solo números ficticios (`+54 9 11 0000 000x`). |
-| `datos/notificaciones/enviadas*.json` | Qué alerta se mandó y cuándo, con un **hash** del número (SHA-256), no el número. En `.gitignore`. |
-| Pantalla de la app | El número tapado: `+54 9 •••• ••5678`. |
+| `datos/notificaciones/config.json` | El número o chat completo, su canal y sus preferencias. Está en `.gitignore`: queda solo en tu máquina. |
+| `datos/notificaciones/config.ejemplo.json` (en el repo) | Solo datos ficticios (`+54 9 11 0000 000x`, chat `100000001`). |
+| `datos/notificaciones/enviadas*.json` | Qué alerta se mandó y cuándo, con un **hash** (SHA-256) del destinatario, no el dato. En `.gitignore`. |
+| Pantalla de la app | Tapado: `+54 9 •••• ••5678` o `chat ••••4321`. Un `@canal` público se muestra tal cual. |
 | Errores del proveedor | Solo el mensaje de error, sin el número, el token ni el resto de la respuesta. |
-| Credenciales (Twilio / Meta) | Solo en variables de entorno o en `.env` (en `.gitignore`). La app nunca las muestra. |
+| Credenciales (Twilio / Meta / bot de Telegram) | Solo en variables de entorno o en `.env` (en `.gitignore`). La app nunca las muestra. |
+| Token de Telegram en la URL | La Bot API lleva el token en la URL. Si falla la conexión, la app borra el token del mensaje de error (`test_envio_telegram_sin_filtrar_el_token`). |
 
 Otras reglas:
 
@@ -101,10 +102,12 @@ Otras reglas:
   máximo. Las noticias sospechosas de prompt injection (las que no cuentan para el puntaje) no generan alertas.
 - **El mensaje no da órdenes de compra o venta:** dice qué revisar y en qué sección. La página de notificaciones
   no llama al MCP ni opera: solo lee los snapshots.
-- **Consentimiento:** cada número tiene que aceptar recibir mensajes. En el sandbox de Twilio eso es el `join`;
-  en producción, el opt-in que pide WhatsApp Business. Quitar un número borra también su registro de envíos.
+- **Consentimiento:** cada destinatario tiene que aceptar recibir mensajes. En el sandbox de Twilio eso es el
+  `join`; en producción, el opt-in que pide WhatsApp Business. En Telegram, mandarle `/start` al bot (un bot no
+  puede escribir primero). Quitar un destinatario borra también su registro de envíos.
 - **Quién ve el mensaje:** WhatsApp es cifrado de punta a punta entre teléfonos, pero Twilio o Meta procesan el
-  texto para enviarlo. Por eso el mensaje lleva lo mínimo para actuar: tickers, porcentajes y, en la liquidez
+  texto para enviarlo. Los chats con bots de Telegram **no** son cifrados de punta a punta: Telegram guarda el
+  texto en sus servidores. Por eso el mensaje lleva lo mínimo para actuar: tickers, porcentajes y, en la liquidez
   ociosa, el monto sin invertir. No lleva cantidades de cada tenencia, número de cuenta ni credenciales.
 
 ## Operar con el agente

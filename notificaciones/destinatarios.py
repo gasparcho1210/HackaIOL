@@ -1,4 +1,4 @@
-"""Números de WhatsApp, sus preferencias y el archivo local donde se guardan.
+"""Destinatarios (WhatsApp o Telegram), sus preferencias y el archivo local donde se guardan.
 
 El archivo real (`datos/notificaciones/config.json`) está en .gitignore: los números son datos personales.
 En el repo solo hay un ejemplo con números ficticios (`config.ejemplo.json`).
@@ -13,6 +13,9 @@ from pathlib import Path
 from .alertas import EVENTOS, PRIORIDADES, TIPOS_INVERSION, Alerta
 
 E164 = re.compile(r"^\+[1-9]\d{7,14}$")
+CHAT_ID = re.compile(r"^-?\d{1,20}$")                       # usuario (positivo) o grupo (negativo)
+CANAL_PUBLICO = re.compile(r"^@[A-Za-z][A-Za-z0-9_]{4,31}$")  # @canal público de Telegram
+CANALES = {"whatsapp": "WhatsApp", "telegram": "Telegram"}
 
 
 def normalizar_numero(texto: str) -> str:
@@ -42,6 +45,35 @@ def validar_numero(texto: str) -> tuple[str | None, str | None]:
     return n, None
 
 
+def validar_chat_id(texto: str) -> tuple[str | None, str | None]:
+    """Chat de Telegram: el número que da getUpdates (negativo en grupos) o un @canal público."""
+    t = (texto or "").strip().replace(" ", "")
+    if not t:
+        return None, "Escribí el chat_id."
+    if CHAT_ID.match(t) and t not in ("0", "-0"):
+        return t, None
+    if CANAL_PUBLICO.match(t):
+        return t, None
+    return None, ("Un chat_id de Telegram es un número (por ejemplo 123456789; en grupos empieza con -) o un "
+                  "@canal público. Para saberlo, mandale /start al bot y tocá «Buscar chats».")
+
+
+def validar_destino(canal: str, texto: str) -> tuple[str | None, str | None]:
+    if canal == "telegram":
+        return validar_chat_id(texto)
+    if canal == "whatsapp":
+        return validar_numero(texto)
+    return None, f"Canal desconocido: {canal!r}."
+
+
+def enmascarar_destino(canal: str, destino: str) -> str:
+    if canal == "telegram":
+        if destino.startswith("@"):
+            return destino  # un canal público ya es público
+        return f"chat ••••{destino[-4:]}" if len(destino) > 4 else "chat ••••"
+    return enmascarar(destino)
+
+
 def enmascarar(numero: str) -> str:
     """'+5491112345678' -> '+54 9 •••• ••5678'. Para mostrar en pantalla y en registros."""
     if len(numero) < 6:
@@ -52,13 +84,23 @@ def enmascarar(numero: str) -> str:
 
 @dataclass
 class Destinatario:
-    numero: str
+    numero: str                       # WhatsApp: número E.164. Telegram: chat_id o @canal.
     nombre: str = ""
     activo: bool = True
     prioridades: list[str] = field(default_factory=lambda: ["alta", "media"])
     tipos_inversion: list[str] = field(default_factory=lambda: list(TIPOS_INVERSION))
     tickers: list[str] = field(default_factory=list)   # vacío = todas las empresas
     eventos: list[str] = field(default_factory=lambda: list(EVENTOS))
+    canal: str = "whatsapp"           # "whatsapp" o "telegram"
+
+    @property
+    def clave(self) -> str:
+        """Identifica al destinatario en el registro anti-spam (WhatsApp sigue usando solo el número)."""
+        return self.numero if self.canal == "whatsapp" else f"{self.canal}:{self.numero}"
+
+    @property
+    def enmascarado(self) -> str:
+        return enmascarar_destino(self.canal, self.numero)
 
     def quiere(self, a: Alerta) -> bool:
         if a.prioridad not in self.prioridades or a.evento not in self.eventos:
@@ -78,9 +120,12 @@ def filtrar(alertas: list[Alerta], d: Destinatario) -> list[Alerta]:
 
 
 def _limpiar(d: dict) -> Destinatario:
-    numero, error = validar_numero(str(d.get("numero", "")))
+    canal = str(d.get("canal", "whatsapp")).lower()
+    if canal not in CANALES:
+        raise ValueError(f"canal desconocido en la configuración: {canal!r} (usá whatsapp o telegram)")
+    numero, error = validar_destino(canal, str(d.get("numero", "")))
     if error:
-        raise ValueError(f"número inválido en la configuración: {error}")
+        raise ValueError(f"destino inválido en la configuración: {error}")
 
     def solo(valores, validos):
         return [v for v in (valores or []) if v in validos]
@@ -91,7 +136,7 @@ def _limpiar(d: dict) -> Destinatario:
         prioridades=solo(d.get("prioridades", base.prioridades), PRIORIDADES),
         tipos_inversion=solo(d.get("tipos_inversion", base.tipos_inversion), TIPOS_INVERSION),
         tickers=[str(t).strip().upper() for t in d.get("tickers", []) if str(t).strip()],
-        eventos=solo(d.get("eventos", base.eventos), EVENTOS))
+        eventos=solo(d.get("eventos", base.eventos), EVENTOS), canal=canal)
 
 
 def cargar(ruta: Path, ejemplo: Path | None = None) -> list[Destinatario]:
@@ -109,8 +154,8 @@ def cargar(ruta: Path, ejemplo: Path | None = None) -> list[Destinatario]:
     vistos, out = set(), []
     for d in lista:
         dest = _limpiar(d)
-        if dest.numero not in vistos:
-            vistos.add(dest.numero)
+        if dest.clave not in vistos:
+            vistos.add(dest.clave)
             out.append(dest)
     return out
 

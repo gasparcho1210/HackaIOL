@@ -11,7 +11,7 @@ con los snapshots del 12/12/2026, que ya están en el repo.
 | 1:20 – 1:50 | **Radar de noticias** | "Solo entran fuentes de una lista blanca por niveles. La SEC pesa más que un blog. El radar corre en una sesión separada para cortar un prompt injection." |
 | 1:50 – 2:20 | **Análisis de balances** | "Ratios de cada empresa con el último balance de la SEC. El control de precio detectó que YPFD está mal en el simulador (−90%)." |
 | 2:20 – 2:45 | **Notificaciones** | "Solo se avisa lo que pide una acción. Sin credenciales queda en modo demo y no sale nada a internet." Mostrar la vista previa. |
-| 2:45 – 3:00 | [Seguridad](seguridad.md) | "MCP en solo lectura, sesiones separadas, validar antes de operar y números de WhatsApp fuera del repo." |
+| 2:45 – 3:00 | [Seguridad](seguridad.md) | "MCP en solo lectura, sesiones separadas, validar antes de operar y números y chats fuera del repo." |
 
 ## Si sobra tiempo
 
