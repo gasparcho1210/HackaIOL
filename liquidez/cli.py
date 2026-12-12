@@ -1,7 +1,7 @@
 """Corre el gestor sobre un snapshot JSON de las herramientas del MCP de IOL.
 
 Uso:
-    python -m liquidez.cli datos/snapshot_2026-12-12.json [--monto 1000000] [--reserva 200000]
+    python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json [--monto 1000000] [--reserva 200000]
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .gestor import Config, proponer
 
 
 def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(description="Gestor de liquidez ociosa (solo propone, no opera)")
+    p = argparse.ArgumentParser(description="Gestor de liquidez (solo propone, no opera)")
     p.add_argument("snapshot")
     p.add_argument("--monto", type=float, help="simular con este saldo en vez del real")
     p.add_argument("--reserva", type=float, default=0.0)

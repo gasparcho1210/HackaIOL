@@ -47,3 +47,14 @@ def tna_de_serie(serie: list[tuple[str, float]], ventana_dias: int) -> float | N
         return None
     f_ini, v_ini = candidatos[-1]
     return tna_desde_cuotapartes(v_ini, v_fin, (f_fin - f_ini).days)
+
+
+def diferencia_porcentual(valor: float, referencia: float) -> float | None:
+    """(valor - referencia) / referencia. None si la referencia es 0 (no hay contra qué comparar).
+
+    Con interés simple, comparar ganancias de dos opciones en el mismo plazo da lo mismo que
+    comparar sus TNA: (G_o - G_p) / G_p = (TNA_o - TNA_p) / TNA_p, para cualquier cantidad de días.
+    """
+    if referencia == 0:
+        return None
+    return (valor - referencia) / abs(referencia)

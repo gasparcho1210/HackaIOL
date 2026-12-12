@@ -1,4 +1,4 @@
-"""Regla de decisión del gestor de liquidez ociosa.
+"""Regla de decisión del gestor de liquidez.
 
 El gestor NO opera. Solo propone. La ejecución queda a cargo del usuario
 (o de Claude con confirmación explícita, si el MCP está en modo operación).

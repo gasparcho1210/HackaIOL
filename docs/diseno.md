@@ -1,4 +1,4 @@
-# Diseño del gestor de liquidez ociosa
+# Diseño del gestor de liquidez
 
 ## Objetivo
 Que la plata en pesos que queda quieta en la cuenta rinda todos los días, sin perder liquidez
