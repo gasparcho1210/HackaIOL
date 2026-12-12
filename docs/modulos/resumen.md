@@ -45,8 +45,58 @@ $$s_{precio} = \min\left(1,\ \max\left(-1,\ \frac{\Delta P_{30}}{0{,}10}\right)\
   o precio local que no coincide con el del exterior. Con los datos del 12/12 (radar de las 15:30): **NVDA**
   (−18% en 30 días) e **YPFD** (precio dudoso). MELI ya no está en alerta: su noticia negativa más fuerte es de
   un medio con paywall, que ahora pesa menos (ver [noticias.md](noticias.md)).
-- **Gráficos:** mapa de calor tenencia × fuente, aporte de cada tenencia al puntaje de la cartera y precios en base 100.
+- **Gráficos:** tenencias de la cuenta, diversificación, mapa de calor tenencia × fuente, aporte de cada tenencia al
+  puntaje de la cartera y precios en base 100.
 - Links a la página de cada módulo para seguir el análisis.
+
+## Tenencias de la cuenta
+
+Usa la cartera elegida en la barra lateral: la real (`get_portfolio`) o la de ejemplo. Código:
+`cartera/tenencias.py` (datos) y `cartera/graficos.py` (gráficos).
+
+| Gráfico | Qué muestra |
+|---|---|
+| Composición por tenencia | Valor de hoy de cada tenencia (FCI y pesos incluidos), con su % del total. Color = tipo de activo |
+| Distribución por tipo | Acciones, CEDEARs, bonos, FCI y efectivo, en % del total |
+| Ganancia o pérdida por tenencia | `gain_amount` de IOL en pesos (verde gana, rojo pierde) y el % sobre lo invertido |
+| Invertido vs. valor actual | Lo invertido ($valor - ganancia$) al lado del valor de hoy |
+
+La cartera de ejemplo no tiene precio de compra ni efectivo: esos gráficos dicen "sin dato".
+Con la cartera real del 12/12 17:08: $9.985.456 en total, 75,8% en FCI y pesos, resultado −$2.447 (−0,03%).
+
+## Diversificación y riesgo
+
+La diversificación cambia el riesgo **para bien y para mal**. Se mide sobre los activos con riesgo de precio
+(acciones, CEDEARs y bonos), con pesos $w_i$ que suman 1. Los FCI y los pesos cuentan aparte, como liquidez.
+Código: `cartera/diversificacion.py`.
+
+**Concentración** (índice de Herfindahl-Hirschman) y **número efectivo de activos**:
+
+$$HHI = \sum_{i=1}^{n} w_i^2 \qquad N_{ef} = \frac{1}{HHI}$$
+
+**Correlación** $\rho_{ij}$ de los retornos diarios $r_t = \ln(P_t / P_{t-1})$ del snapshot de precios, y su promedio
+ponderado:
+
+$$\bar\rho = \frac{\sum_{i \neq j} w_i w_j \rho_{ij}}{\sum_{i \neq j} w_i w_j}$$
+
+Con volatilidades parecidas, la varianza de la cartera relativa a la de un activo es $HHI + \bar\rho\,(1 - HHI)$.
+Su inversa es el **número efectivo ajustado por correlación**, y de ahí sale el puntaje (3 activos efectivos dan 0):
+
+$$N_{ef,\rho} = \frac{1}{HHI + \bar\rho\,(1 - HHI)} \qquad s_{div} = \operatorname{recortar}\left(\frac{N_{ef,\rho} - 3}{2},\ -1,\ 1\right)$$
+
+| Para mal (suma riesgo) | Para bien (baja riesgo) |
+|---|---|
+| Un activo pesa más del 40% (se cambia en la barra lateral) | Ningún activo domina ($N_{ef} \ge 3$) |
+| $N_{ef} < 3$, o $N_{ef,\rho} < 3$ por la correlación | Correlación promedio baja ($\bar\rho < 0{,}3$) |
+| Dos activos con $\rho \ge 0{,}8$ (se cambia en la barra lateral) | Mezcla de activos de Argentina y del exterior (CEDEAR) |
+| 90% o más en un solo mercado | 20% o más de la cuenta en FCI y pesos |
+
+Con la cartera real del 12/12: $N_{ef} = 3{,}6$ de 4 activos, $\bar\rho = 0{,}19$, $N_{ef,\rho} = 2{,}4$ y
+$s_{div} = -0{,}28$. PAMP pesa 39% de los activos, cerca del límite. El par más correlacionado es MELI–NVDA (0,57).
+Gráficos: barras de peso con la línea del límite y la matriz de correlación.
+
+**Límites.** 30 días de precios es poco para una correlación estable. No mira sectores. Un activo sin precios en el
+snapshot queda fuera de la correlación y la página lo avisa.
 
 ## Snapshot de precios
 
