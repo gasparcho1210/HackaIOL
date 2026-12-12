@@ -1,3 +1,5 @@
+[← Volver al README](../README.md)
+
 # Seguridad
 
 | Medida | Para qué sirve | Estado |
@@ -145,3 +147,7 @@ money market, y solo recomendaciones de prioridad alta. Si dos validaciones fall
 
 Limitación: las reglas del prompt las cumple Claude, no un sistema que lo obligue. La defensa dura es el modo de
 acceso del MCP (solo lectura) y la confirmación del usuario en IOL cuando la pide.
+
+---
+
+[← Volver al README](../README.md)

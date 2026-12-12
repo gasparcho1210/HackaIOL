@@ -1,3 +1,5 @@
+[← Volver al README](../../README.md)
+
 # Módulo: resumen de cartera
 
 Es la página de inicio de la app. Une los otros módulos en un **puntaje por tenencia**, de −1 a +1,
@@ -50,3 +52,7 @@ $$s_{precio} = \min\left(1,\ \max\left(-1,\ \frac{\Delta P_{30}}{0{,}10}\right)\
 
 El resumen necesita un snapshot de precios en `datos/precios/`. Para sacarlo usá
 [prompts/precios.md](../../prompts/precios.md). El formato está en [snapshots.md](../snapshots.md).
+
+---
+
+[← Volver al README](../../README.md)

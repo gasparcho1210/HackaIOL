@@ -1,3 +1,5 @@
+[← Volver al README](../../README.md)
+
 # Módulo: notificaciones por WhatsApp y Telegram
 
 Manda por **WhatsApp** o **Telegram** (cada destinatario elige su canal) **solo lo que pide que hagas algo**. **No opera:** avisa y dice en qué sección ver el detalle.
@@ -158,3 +160,7 @@ alertas y el anti-spam no manda nada. Para que el envío automático sirva de ve
 los snapshots: por ejemplo, una **tarea programada de Claude** cada día hábil a las 11:00 que corra los prompts
 de [`prompts/`](../../prompts/) con el MCP de IOL en solo lectura y guarde los JSON en `datos/`. El radar de
 noticias tiene que correr en su propia sesión (ver [seguridad.md](../seguridad.md#prompt-injection)).
+
+---
+
+[← Volver al README](../../README.md)

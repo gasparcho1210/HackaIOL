@@ -1,3 +1,5 @@
+[← Volver al README](../../README.md)
+
 # Módulo: gestor de liquidez
 
 ## Objetivo
@@ -100,3 +102,7 @@ python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json --monto 1000000 --re
 ```
 
 Para sacar un snapshot nuevo y correr el gestor con Claude usá [prompts/gestor_liquidez.md](../../prompts/gestor_liquidez.md).
+
+---
+
+[← Volver al README](../../README.md)

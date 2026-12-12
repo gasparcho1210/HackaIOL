@@ -1,3 +1,5 @@
+[← Volver al README](../../README.md)
+
 # Módulo: análisis de balances
 
 Toma el último balance anual de cada acción de la cartera, le suma el precio de IOL y calcula ratios.
@@ -101,3 +103,7 @@ Entre los dos límites es "medio". Son referencias generales: una tecnológica q
 - El ROE de Apple es muy alto (142%) porque recompra acciones y tiene poco patrimonio: no es un error.
 - Las acciones de GGAL son el promedio ponderado de 2024 (EDGAR no devolvió las acciones en circulación).
 - EDGAR etiqueta el patrimonio de Pampa en ARS, pero el balance cuadra en USD: se cargó en USD (ver la nota del snapshot).
+
+---
+
+[← Volver al README](../../README.md)

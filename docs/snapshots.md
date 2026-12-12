@@ -1,3 +1,5 @@
+[← Volver al README](../README.md)
+
 # Snapshots
 
 Un snapshot es una "foto" de los datos en un momento. La app y la consola trabajan sobre esa foto, así se
@@ -65,3 +67,7 @@ tu máquina.
 2. Pegá el prompt del módulo (tabla de arriba).
 3. Claude guarda el JSON en la carpeta del módulo con la fecha y hora de Buenos Aires en el nombre.
 4. Abrí la app: la página del módulo ya muestra el snapshot nuevo.
+
+---
+
+[← Volver al README](../README.md)

@@ -1,3 +1,5 @@
+[← Volver al README](../README.md)
+
 # Guion de la demo (3 minutos)
 
 Guion para mostrar el proyecto a los evaluadores. Antes de empezar, abrí la app (`streamlit run app.py`)
@@ -23,3 +25,7 @@ con los snapshots del 12/12/2026, que ya están en el repo.
 
 - **La app no abre en Windows ARM:** usar el Python x64 (ver el README).
 - **No hay tasa de caución:** es fin de semana. Activar "simular tasa" en la barra lateral del gestor.
+
+---
+
+[← Volver al README](../README.md)
