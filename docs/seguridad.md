@@ -17,12 +17,18 @@
 | Credenciales de WhatsApp fuera del repo | Que un token no termine en GitHub | ✅ (`.env` en `.gitignore`, `.env.example` vacío) |
 | Números de WhatsApp fuera del repo y tapados | Privacidad de los destinatarios | ✅ (ver abajo) |
 | Anti-spam de notificaciones | No mandar la misma alerta dos veces | ✅ (`Registro`) |
-| Registro de cada propuesta | Auditoría | 🔜 |
+| Operar con el agente: validar primero y confirmar cada orden | Que nada se ejecute sin que el usuario lo vea | ✅ (ver abajo) |
+| Tope por operación, reserva mínima y lista de permitidos en cada pedido | Acotar el daño de un error | ✅ (`operaciones/ordenes.py`) |
+| Modo autónomo apagado por defecto, con advertencia y límites | Que el usuario decida con los riesgos a la vista | ✅ |
+| El agente que opera no lee noticias | Cortar el camino de un prompt injection hasta una orden | ✅ (`test_ningun_texto_de_noticias_llega_al_pedido`) |
+| Registro de cada pedido y su resultado | Auditoría | ✅ (`datos/operaciones/registro.jsonl`, fuera de git) |
 
 ## Plan de habilitación
-1. Solo lectura: el gestor propone y el usuario ejecuta en IOL.
-2. Modo operación **con confirmación** de cada orden.
-3. Ejecución automática, solo dentro de límites, si se decide.
+1. Solo lectura: el gestor propone y el usuario ejecuta en IOL. **(Hoy: el MCP está en solo lectura.)**
+2. Modo operación **con confirmación** de cada orden: lo arma la página *Operar con el agente*.
+3. Ejecución automática, solo dentro de límites: el modo autónomo de esa página, apagado por defecto.
+
+El paso de 1 a 2 lo hace **el usuario**, cambiando el modo de acceso del MCP. La app y los prompts nunca lo cambian.
 
 ## Prompt injection
 
@@ -100,3 +106,33 @@ Otras reglas:
 - **Quién ve el mensaje:** WhatsApp es cifrado de punta a punta entre teléfonos, pero Twilio o Meta procesan el
   texto para enviarlo. Por eso el mensaje lleva lo mínimo para actuar: tickers, porcentajes y, en la liquidez
   ociosa, el monto sin invertir. No lleva cantidades de cada tenencia, número de cuenta ni credenciales.
+
+## Operar con el agente
+
+La página *Operar con el agente* ([docs/modulos/operaciones.md](modulos/operaciones.md)) arma pedidos de orden para
+que Claude los valide y los ejecute con el MCP. Es la única parte del proyecto que puede terminar en una orden real,
+así que tiene estas capas:
+
+| Capa | Qué hace |
+|---|---|
+| 1. La app no opera | No llama al MCP ni a la API de IOL, y no guarda credenciales. Arma un JSON y un prompt. |
+| 2. Controles antes del agente | Lista de permitidos, tope por operación, reserva mínima, máximo de órdenes, desvío del precio límite, ventas hasta lo que hay en cartera y bloqueo de activos con precio dudoso. |
+| 3. Llamada exacta | Cada orden trae la herramienta y los argumentos (`validar_con`). El prompt le dice a Claude que no los cambie. |
+| 4. Validar primero | Claude valida con `validate_*` y solo ejecuta con el `validation_id` que devolvió IOL. |
+| 5. Confirmación por orden | En el modo de siempre, Claude pregunta por cada orden y un "sí" vale solo para esa. Si IOL devuelve un link de confirmación, la confirma el usuario. |
+| 6. DDJJ | Claude nunca acepta una declaración jurada o un reglamento de FCI por su cuenta, ni en modo autónomo. |
+| 7. Sin noticias | El agente que opera trabaja en una sesión nueva y solo con el JSON. Del radar le llegan números (puntaje, cantidad de notas), nunca texto de la web. Un test controla que ningún título ni link de noticia termine en el pedido. |
+| 8. Modo de acceso | El prompt empieza con `get_access_mode`. Con el MCP en solo lectura, Claude solo valida. Cambiar el modo lo decide el usuario. |
+| 9. Registro | Cada pedido y su resultado quedan en `datos/operaciones/registro.jsonl` (fuera de git), sin `validation_id`, links ni datos de la cuenta. |
+
+### Modo autónomo
+
+Viene apagado. Para prenderlo hay que marcar que se leyeron los riesgos y activar el interruptor. Los riesgos que
+muestra la página: ejecuta sin preguntar, los datos pueden estar viejos, un error de precio cuesta plata, un prompt
+injection podría intentar dar órdenes, una orden ejecutada no se deshace y no es asesoramiento financiero.
+
+Con el modo prendido, los límites se achican: tope del pedido completo ($1.000.000), 2 órdenes, solo caución y
+money market, y solo recomendaciones de prioridad alta. Si dos validaciones fallan, Claude para todo.
+
+Limitación: las reglas del prompt las cumple Claude, no un sistema que lo obligue. La defensa dura es el modo de
+acceso del MCP (solo lectura) y la confirmación del usuario en IOL cuando la pide.

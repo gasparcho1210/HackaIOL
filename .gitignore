@@ -7,3 +7,4 @@ datos/noticias/candidatas_*.json
 datos/notificaciones/config.json
 datos/notificaciones/enviadas*.json
 datos/notificaciones/*.tmp
+datos/operaciones/

@@ -59,7 +59,7 @@ MCP en solo lectura. El detalle está en [seguridad.md](seguridad.md).
 | `noticias/` | Radar de noticias: qué noticia le pega más a tu cartera | MCP IOL + web | [noticias.md](modulos/noticias.md) |
 | `balances/` | Márgenes, ROE, deuda, P/E y P/VL de cada tenencia | MCP IOL + SEC EDGAR | [balances.md](modulos/balances.md) |
 | `notificaciones/` | Avisos por WhatsApp de lo que pide una acción, filtrados por número | Resultados de los otros módulos + Twilio o Meta | [notificaciones.md](modulos/notificaciones.md) |
-| operaciones | En desarrollo | MCP IOL | [operaciones.md](modulos/operaciones.md) |
+| `operaciones/` | Pedidos de orden con controles, recomendaciones y prompt para que Claude valide y ejecute con confirmación | Resultados de los otros módulos + MCP IOL (vía Claude) | [operaciones.md](modulos/operaciones.md) |
 
 ## Estructura del repo
 
@@ -70,13 +70,15 @@ paginas/liquidez.py     página del gestor de liquidez
 paginas/radar.py        página del radar de noticias
 paginas/balances.py     página del análisis de balances
 paginas/notificaciones.py  página de notificaciones por WhatsApp
+paginas/operaciones.py  página para operar con el agente
 liquidez/               regla de decisión, fórmulas de rendimiento y CLI del gestor
 noticias/               puntajes, alertas, agenda, controles de seguridad y CLI del radar
 balances/               ratios, controles de conversión y moneda, y CLI del análisis de balances
 resumen/                puntaje por tenencia (noticias + balance + precio) y alertas
 notificaciones/         alertas que piden una acción, números y preferencias, envío (Twilio / Meta / demo) y anti-spam
+operaciones/            pedidos de orden, controles, recomendaciones, prompt para el agente y registro
 datos/                  snapshots (ver docs/snapshots.md)
-prompts/                prompts para sacar snapshots con Claude
+prompts/                prompts para sacar snapshots con Claude y para operar con el agente
 docs/                   documentación e imágenes
 tests/                  tests de todos los módulos
 .env.example            variables para el envío por WhatsApp (copiar a .env)
