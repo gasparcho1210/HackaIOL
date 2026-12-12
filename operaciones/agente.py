@@ -137,3 +137,22 @@ def texto_modo_mcp(modo: str, momento: str = "") -> tuple[str, str]:
                         "operación (lo decidís vos, en IOL).")
     return "warning", (f"**Estado del MCP: puede operar** (`{modo}`){cuando}. Las órdenes que confirmes se ejecutan "
                        "de verdad en IOL. Claude igual valida primero y ejecuta solo lo que confirmás, una por una.")
+
+
+HORAS_REEJECUCION = 24   # una orden idéntica (mismo op-id) ejecutada en estas horas no se vuelve a mandar
+
+
+def ejecutadas_recientes(eventos: list[dict], ahora: datetime, horas: int = HORAS_REEJECUCION) -> set[str]:
+    """op-ids que el registro muestra como ejecutados en las últimas `horas` (protección contra repetir una orden)."""
+    out = set()
+    for ev in eventos:
+        if ev.get("evento") != "resultado":
+            continue
+        try:
+            momento = datetime.strptime(str(ev.get("momento", "")), "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+        if (ahora - momento).total_seconds() > horas * 3600:
+            continue
+        out |= {r.get("id") for r in ev.get("resultados", []) if r.get("estado") == "ejecutada"}
+    return out

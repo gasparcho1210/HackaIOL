@@ -17,8 +17,8 @@ import streamlit as st
 from notificaciones.datos import cargar_fuentes
 from cartera.real import modo_actual
 from operaciones import agente_cli
-from operaciones.agente import (Registro, armar_pedido, armar_prompt, es_solo_lectura, leer_resultado,
-                                texto_modo_mcp, ultimo_modo_mcp)
+from operaciones.agente import (HORAS_REEJECUCION, Registro, armar_pedido, armar_prompt, ejecutadas_recientes,
+                                es_solo_lectura, leer_resultado, texto_modo_mcp, ultimo_modo_mcp)
 from operaciones.datos import cargar_permitidos
 from operaciones.ordenes import (OPERACIONES, PLAZOS, TIPOS_ORDEN, USA_PLATA, Limites, Orden, limpiar, pesos,
                                  validar_orden, validar_pedido)
@@ -51,6 +51,10 @@ def agregar(o: Orden) -> None:
     o.normalizar()
     if any(x.id == o.id for x in st.session_state.pedido):
         st.session_state.aviso_op = ("warning", f"{o.id} ya está en el pedido.")
+    elif o.id in ejecutadas_recientes(registro.leer(), ahora()):
+        st.session_state.aviso_op = ("warning", f"{o.id} ({describir(o)}) ya se ejecutó en las últimas "
+                                     f"{HORAS_REEJECUCION} horas: no la agrego para no repetirla. Si querés "
+                                     "repetirla a propósito, cambiá el monto o la cantidad.")
     else:
         st.session_state.pedido.append(o)
         st.session_state.aviso_op = ("success", f"Agregada al pedido: {describir(o)}.")
@@ -61,6 +65,7 @@ if "pedido" not in st.session_state:
 pedido: list[Orden] = st.session_state.pedido
 
 # ---------- Datos ----------
+hechas_al_cargar = ejecutadas_recientes(registro.leer(), ahora())   # órdenes ya ejecutadas (no se repiten)
 fuentes, avisos_datos = cargar_fuentes(DATOS)
 modo_cartera = modo_actual(st.session_state)
 perm, saldo, cartera_ejemplo, avisos_perm = cargar_permitidos(DATOS, fuentes, modo_cartera)
@@ -200,8 +205,9 @@ with tab_rec:
                 b.caption("Sin operación: no está en tu cartera.")
                 continue
             ya = any(x.id == r.orden.id for x in pedido)
-            if b.button("✓ En el pedido" if ya else "Agregar al pedido", key=f"rec_{i}", disabled=ya,
-                        width="stretch"):
+            hecha = r.orden.id in hechas_al_cargar
+            etiqueta_boton = "✓ Ejecutada hoy" if hecha else "✓ En el pedido" if ya else "Agregar al pedido"
+            if b.button(etiqueta_boton, key=f"rec_{i}", disabled=ya or hecha, width="stretch"):
                 agregar(r.orden)
                 st.rerun()
             b.caption(f"`{r.orden.id}` · {r.orden.herramienta}")
@@ -272,21 +278,46 @@ def solo_lectura(modo: str) -> bool:
     return es_solo_lectura(modo)
 
 
+def ya_ejecutadas() -> set[str]:
+    return ejecutadas_recientes(registro.leer(), ahora())
+
+
+def ejecutar_una(o: dict, ped: dict, paso: str, ddjj_aceptada: bool = False) -> agente_cli.Respuesta:
+    """Ejecuta UNA orden con el agente, salvo que ya se haya ejecutado. Si queda ejecutada, sale del carrito."""
+    if o["id"] in ya_ejecutadas():
+        r2 = agente_cli.Respuesta([{"id": o["id"], "estado": "no_ejecutada",
+                                    "mensaje": f"No la mandé: {o['id']} ya figura como ejecutada en el registro "
+                                               f"(últimas {HORAS_REEJECUCION} horas)."}])
+    else:
+        try:
+            r2 = agente_cli.ejecutar(o, ped["pedido"], cwd=RAIZ, ddjj_aceptada=ddjj_aceptada)
+        except agente_cli.AgenteNoDisponible as e:
+            r2 = agente_cli.Respuesta([{"id": o["id"], "estado": "no_ejecutada", "mensaje": str(e)[:300]}])
+        anotar_resultados(ped["pedido"], paso, r2)
+    actualizar(st.session_state.validacion, r2)
+    quitar_ejecutadas(r2)
+    return r2
+
+
+def quitar_ejecutadas(resp: agente_cli.Respuesta) -> None:
+    """Saca del carrito las órdenes ejecutadas: quedan solo en el registro."""
+    hechas = {r["id"] for r in resp.resultados if r["estado"] == "ejecutada"}
+    if hechas:
+        st.session_state.pedido[:] = [x for x in st.session_state.pedido if x.id not in hechas]
+        st.session_state.aviso_op = ("success", f"Ejecutada{'s' if len(hechas) > 1 else ''} y fuera del pedido: "
+                                     f"{', '.join(sorted(hechas))}. Quedan en el registro.")
+
+
 def ejecutar_autonomo(ped: dict, resp: agente_cli.Respuesta) -> None:
     """Modo autónomo: ejecuta las órdenes validadas, una por vez. Si fallan dos, para."""
     if solo_lectura(resp.modo_mcp):
         return
-    val, fallas = st.session_state.validacion, 0
+    fallas = 0
     ordenes = {o["id"]: o for o in ped["ordenes"]}
     for r in [r for r in resp.resultados if r["estado"] == "validada"]:
         if fallas >= 2:
             break
-        try:
-            r2 = agente_cli.ejecutar(ordenes[r["id"]], ped["pedido"], cwd=RAIZ)
-        except agente_cli.AgenteNoDisponible as e:
-            r2 = agente_cli.Respuesta([{"id": r["id"], "estado": "no_ejecutada", "mensaje": str(e)[:300]}])
-        actualizar(val, r2)
-        anotar_resultados(ped["pedido"], "ejecucion_autonoma", r2)
+        r2 = ejecutar_una(ordenes[r["id"]], ped, "ejecucion_autonoma")
         fallas += r2.resultados[0]["estado"] != "ejecutada"
 
 
@@ -324,24 +355,14 @@ def mostrar_validacion(val: dict) -> None:
                              disabled=lectura or not acepto, width="stretch"):
                     registro.anotar("ddjj_aceptada", {"pedido": ped["pedido"], "orden": r["id"],
                                                       "link": r["link_reglamento"]}, ahora())
-                    try:
-                        with st.spinner(f"Aceptando el reglamento y ejecutando {r['id']}…"):
-                            r2 = agente_cli.ejecutar(o, ped["pedido"], cwd=RAIZ, ddjj_aceptada=True)
-                    except agente_cli.AgenteNoDisponible as e:
-                        r2 = agente_cli.Respuesta([{"id": r["id"], "estado": "no_ejecutada", "mensaje": str(e)[:300]}])
-                    actualizar(val, r2)
-                    anotar_resultados(ped["pedido"], "ejecucion_con_ddjj", r2)
+                    with st.spinner(f"Aceptando el reglamento y ejecutando {r['id']}…"):
+                        ejecutar_una(o, ped, "ejecucion_con_ddjj", ddjj_aceptada=True)
                     st.rerun()
             if r["estado"] == "validada" and ped["modo"] != "autonomo":
                 if c2.button("Confirmar y ejecutar", key=f"ej_{ped['pedido']}_{r['id']}", type="primary",
                              disabled=lectura, width="stretch"):
-                    try:
-                        with st.spinner(f"Ejecutando {r['id']}…"):
-                            r2 = agente_cli.ejecutar(o, ped["pedido"], cwd=RAIZ)
-                    except agente_cli.AgenteNoDisponible as e:
-                        r2 = agente_cli.Respuesta([{"id": r["id"], "estado": "no_ejecutada", "mensaje": str(e)[:300]}])
-                    actualizar(val, r2)
-                    anotar_resultados(ped["pedido"], "ejecucion", r2)
+                    with st.spinner(f"Ejecutando {r['id']}…"):
+                        ejecutar_una(o, ped, "ejecucion")
                     st.rerun()
 
 
@@ -389,6 +410,7 @@ else:
         width="stretch")
 
     errores = validar_pedido(pedido, perm, lim, saldo)
+    errores += [f"{o.id} ({o.activo}) ya se ejecutó: quitala del pedido." for o in pedido if o.id in ya_ejecutadas()]
     if errores:
         st.error("**El pedido no pasa los controles:**\n\n- " + "\n- ".join(errores))
     else:
@@ -426,9 +448,6 @@ else:
                                                  "para copiar en una sesión de Claude.")
                 st.rerun()
 
-    val = st.session_state.get("validacion")
-    if val and {o["id"] for o in val["pedido"]["ordenes"]} == {o.id for o in pedido}:
-        mostrar_validacion(val)
 
     ped = st.session_state.get("ultimo_pedido")
     if ped and {o["id"] for o in ped["ordenes"]} == {o.id for o in pedido}:
@@ -440,6 +459,12 @@ else:
         d1.download_button("Bajar el prompt (.md)", prompt, f"{ped['pedido']}.md", "text/markdown")
         d2.download_button("Bajar solo el pedido (.json)", json.dumps(ped, ensure_ascii=False, indent=2),
                           f"{ped['pedido']}.json", "application/json")
+
+# La respuesta del agente se sigue viendo aunque las órdenes ejecutadas ya hayan salido del carrito.
+# Si se agregan órdenes nuevas, hay que volver a enviar el pedido.
+val = st.session_state.get("validacion")
+if val and {o.id for o in pedido} <= {o["id"] for o in val["pedido"]["ordenes"]}:
+    mostrar_validacion(val)
 
 with st.expander("Cómo conectar el agente (Claude Code + MCP de IOL)"):
     st.markdown(

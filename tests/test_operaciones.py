@@ -241,3 +241,18 @@ def test_estado_del_mcp_sale_del_registro():
     tipo, texto = texto_modo_mcp(*ultimo_modo_mcp(eventos[:2]))
     assert tipo == "info" and "solo lectura" in texto
     assert "desconocido" in texto_modo_mcp(*ultimo_modo_mcp([]))[1]
+
+
+def test_ejecutadas_recientes_para_no_repetir_una_orden():
+    from operaciones.agente import ejecutadas_recientes
+    ahora = datetime(2026, 12, 12, 17, 0)
+    eventos = [
+        {"evento": "resultado", "momento": "2026-12-12 16:50:00", "resultados": [
+            {"id": "op-aaaaaaaa", "estado": "ejecutada"}, {"id": "op-bbbbbbbb", "estado": "rechazada"}]},
+        {"evento": "resultado", "momento": "2026-12-10 10:00:00", "resultados": [   # hace más de 24 horas
+            {"id": "op-cccccccc", "estado": "ejecutada"}]},
+        {"evento": "pedido", "momento": "2026-12-12 16:55:00", "ordenes": [{"id": "op-dddddddd"}]},
+        {"evento": "resultado", "momento": "roto", "resultados": [{"id": "op-eeeeeeee", "estado": "ejecutada"}]},
+    ]
+    assert ejecutadas_recientes(eventos, ahora) == {"op-aaaaaaaa"}
+    assert ejecutadas_recientes(eventos, ahora, horas=72) == {"op-aaaaaaaa", "op-cccccccc"}

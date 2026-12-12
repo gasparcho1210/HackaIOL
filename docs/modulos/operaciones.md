@@ -30,7 +30,10 @@ aplicados y se lo pasa a **Claude Code** en la misma compu, sin ventana (`claude
    esa orden**: el agente la vuelve a validar y la ejecuta con el `validation_id` nuevo. Si el MCP está en solo
    lectura, el botón queda apagado.
 
-Cada resultado se guarda solo en el registro. Si la compu no tiene Claude Code, o el agente no responde, la app
+Cada resultado se guarda solo en el registro. **Una orden ejecutada sale del pedido** y queda solo en el registro
+y en la respuesta del agente; las rechazadas o pendientes quedan para reintentar o quitar. Para no repetir una
+orden, la app no vuelve a mandar ni deja agregar una orden idéntica (mismo `op-…`) que el registro muestre como
+ejecutada en las últimas 24 horas; en Recomendaciones aparece como **✓ Ejecutada hoy**. Si la compu no tiene Claude Code, o el agente no responde, la app
 lo dice y vuelve al flujo anterior: te da el **prompt para copiar** en una sesión de Claude.
 
 ```mermaid
