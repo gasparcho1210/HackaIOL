@@ -17,7 +17,8 @@ import streamlit as st
 from notificaciones.datos import cargar_fuentes
 from cartera.real import modo_actual
 from operaciones import agente_cli
-from operaciones.agente import Registro, armar_pedido, armar_prompt, leer_resultado
+from operaciones.agente import (Registro, armar_pedido, armar_prompt, es_solo_lectura, leer_resultado,
+                                texto_modo_mcp, ultimo_modo_mcp)
 from operaciones.datos import cargar_permitidos
 from operaciones.ordenes import (OPERACIONES, PLAZOS, TIPOS_ORDEN, USA_PLATA, Limites, Orden, limpiar, pesos,
                                  validar_orden, validar_pedido)
@@ -102,9 +103,8 @@ digraph {
   M -> P; R -> P; P -> C [label="Enviar al agente\\n(claude -p)"]; C -> U [label="validación"]; U -> E [label="Confirmar"]; U -> G [label="no"]; E -> G;
 }
 """, width="stretch")
-st.info("**Estado del MCP:** la cuenta conectada es el **simulador de IOL** y el MCP está en **solo lectura**. "
-        "Con ese modo, Claude valida las órdenes y te muestra el resultado, pero no puede ejecutar. Para ejecutar "
-        "hay que cambiar el modo de acceso del MCP a operación (lo hacés vos, en IOL o pidiéndoselo a Claude).")
+tipo_modo, texto_modo = texto_modo_mcp(*ultimo_modo_mcp(registro.leer()))
+getattr(st, tipo_modo)(texto_modo)
 for a in avisos_datos + avisos_perm:
     st.warning(a)
 # Lugar fijo para el aviso: así el layout no cambia cuando aparece y las pestañas no vuelven solas a la primera.
@@ -269,7 +269,7 @@ def actualizar(val: dict, resp: agente_cli.Respuesta) -> None:
 
 
 def solo_lectura(modo: str) -> bool:
-    return "read" in modo.lower() or "lectura" in modo.lower()
+    return es_solo_lectura(modo)
 
 
 def ejecutar_autonomo(ped: dict, resp: agente_cli.Respuesta) -> None:

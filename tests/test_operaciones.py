@@ -227,3 +227,17 @@ def test_recomendaciones_con_montos_de_2_decimales(reales):
             for k in ("amount", "limit_price"):
                 if a.get(k) is not None:
                     assert round(a[k], 2) == a[k] and len(repr(a[k]).split(".")[-1]) <= 2
+
+
+def test_estado_del_mcp_sale_del_registro():
+    from operaciones.agente import texto_modo_mcp, ultimo_modo_mcp
+    eventos = [{"evento": "resultado", "momento": "2026-12-12 16:31:37", "modo_mcp": "read_only"},
+               {"evento": "pedido", "momento": "2026-12-12 16:40:00"},
+               {"evento": "resultado", "momento": "2026-12-12 16:52:10", "modo_mcp": "automatic"},
+               {"evento": "resultado", "momento": "2026-12-12 16:53:00"}]          # resultado pegado a mano, sin modo
+    assert ultimo_modo_mcp(eventos) == ("automatic", "2026-12-12 16:52:10")
+    tipo, texto = texto_modo_mcp(*ultimo_modo_mcp(eventos))
+    assert tipo == "warning" and "puede operar" in texto and "solo lectura" not in texto
+    tipo, texto = texto_modo_mcp(*ultimo_modo_mcp(eventos[:2]))
+    assert tipo == "info" and "solo lectura" in texto
+    assert "desconocido" in texto_modo_mcp(*ultimo_modo_mcp([]))[1]
