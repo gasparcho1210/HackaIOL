@@ -9,6 +9,7 @@ Tiene 3 módulos y una página de **resumen** que los une:
 | `noticias/` | Radar de noticias: qué noticia le pega más a tu cartera | MCP IOL + web | ✅ v0.1 |
 | `balances/` | Análisis de balances: márgenes, ROE, deuda, P/E y P/VL de cada tenencia | MCP IOL + SEC EDGAR | ✅ v0.1 |
 | `resumen/` | Puntaje por tenencia (noticias + balance + precio) y alertas: qué mirar primero | Snapshots de los otros módulos + `get_price_history` | ✅ v0.1 |
+| `operaciones/` | Operar con el agente: órdenes pedidas, recomendaciones con link a su sección y modo autónomo (apagado). Detalle en [docs/modulos/operaciones.md](docs/modulos/operaciones.md) | Resultados de los otros módulos + MCP IOL (vía Claude) | ✅ v0.1 |
 | `notificaciones/` | Avisos por WhatsApp de lo que pide una acción, filtrados por número | Resultados de los otros módulos + Twilio o Meta | ✅ v0.1 |
 
 ## Arquitectura
