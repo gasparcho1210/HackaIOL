@@ -33,18 +33,33 @@ def pct(x: float | None) -> str:
 # ---------- Datos ----------
 st.sidebar.header("1. Datos de IOL")
 snapshots = sorted(DATOS.glob("snapshot_*.json"), reverse=True)
-subido = st.sidebar.file_uploader("Subir snapshot JSON", type="json")
-if subido:
-    snap = json.load(subido)
-elif snapshots:
-    elegido = st.sidebar.selectbox("Snapshot guardado", snapshots, format_func=lambda p: p.stem)
-    snap = json.loads(elegido.read_text(encoding="utf-8"))
-else:
-    st.error("No hay snapshots en datos/. Generá uno con el prompt de prompts/gestor_liquidez.md.")
-    st.stop()
+def leer_snapshot(texto: str) -> tuple[dict, dict, float]:
+    """Valida el snapshot y devuelve (snapshot, historias, saldo T0). Lanza ValueError si está mal."""
+    try:
+        snap = json.loads(texto)
+        faltan = [k for k in ("get_balance", "get_caucion_rates", "get_fci_funds", "historias_fci") if k not in snap]
+        if faltan:
+            raise ValueError(f"le faltan las claves {', '.join(faltan)}")
+        historias = {k: [tuple(x) for x in v] for k, v in snap["historias_fci"].items()}
+        saldo = float(snap["get_balance"]["arg_ars"]["available"]["t0"])
+    except (KeyError, TypeError, AttributeError) as e:
+        raise ValueError(f"no tiene el formato esperado ({e!r})") from e
+    return snap, historias, saldo
 
-historias = {k: [tuple(x) for x in v] for k, v in snap["historias_fci"].items()}
-saldo_real = snap["get_balance"]["arg_ars"]["available"]["t0"]
+
+subido = st.sidebar.file_uploader("Subir snapshot JSON", type="json")
+try:
+    if subido:
+        snap, historias, saldo_real = leer_snapshot(subido.getvalue().decode("utf-8"))
+    elif snapshots:
+        elegido = st.sidebar.selectbox("Snapshot guardado", snapshots, format_func=lambda p: p.stem)
+        snap, historias, saldo_real = leer_snapshot(elegido.read_text(encoding="utf-8"))
+    else:
+        st.error("No hay snapshots en datos/. Generá uno con el prompt de prompts/gestor_liquidez.md.")
+        st.stop()
+except (ValueError, UnicodeDecodeError) as e:  # json.JSONDecodeError es un ValueError
+    st.error(f"No pude leer el snapshot: {e}")
+    st.stop()
 
 # ---------- Parámetros ----------
 st.sidebar.header("2. Tu plata")
@@ -72,6 +87,15 @@ cfg = Config(reserva_minima=reserva, monto_maximo=tope, umbral_caucion_pp=umbral
 monto = None if usar_real else max(0.0, min(monto_sim - reserva, tope))
 prop = proponer(snap["get_balance"], tasas, snap["get_fci_funds"], historias, cfg, monto=monto)
 
+
+def minimo_caucion(dias: int) -> float:
+    return next((t.get("min_amount", 0) for t in tasas if t["days"] == dias), 0)
+
+
+def alcanzable(o) -> bool:
+    """Una caución solo es opción real si el monto llega a su mínimo (mismo criterio que el gestor)."""
+    return o.tipo != "caucion" or prop.monto >= minimo_caucion(o.dias)
+
 # ---------- Encabezado ----------
 st.title("💸 Gestor de liquidez ociosa")
 st.caption(f"Datos del MCP de IOL al {snap.get('fecha', '?')}. "
@@ -85,10 +109,12 @@ if prop.elegida is None:
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Monto a invertir", pesos(prop.monto))
-c2.metric("Propuesta", prop.elegida.instrumento, "caución" if prop.elegida.tipo == "caucion" else "FCI money market")
-c3.metric("TNA / TEA", pct(prop.elegida.tna), f"TEA {pct(prop.elegida.tea)}", delta_color="off")
+# Los deltas son texto explicativo, no variaciones: sin flecha ni color.
+c2.metric("Propuesta", prop.elegida.instrumento, "caución" if prop.elegida.tipo == "caucion" else "FCI money market",
+          delta_color="off", delta_arrow="off")
+c3.metric("TNA / TEA", pct(prop.elegida.tna), f"TEA {pct(prop.elegida.tea)}", delta_color="off", delta_arrow="off")
 c4.metric("Ganancia por día", pesos(prop.ganancia_diaria), f"{pesos(ganancia(prop.monto, prop.elegida.tna, 30))} en 30 días",
-          delta_color="off")
+          delta_color="off", delta_arrow="off")
 st.success(f"**Por qué:** {prop.motivo}  \n**Siguiente paso:** validar con `{prop.herramienta_validacion}` "
            "y ejecutar vos en IOL.")
 
@@ -106,6 +132,8 @@ for f in snap["get_fci_funds"]:
     t30, t7 = tna_de_serie(serie, cfg.ventana_fci_dias), tna_de_serie(serie, cfg.ventana_estabilidad_dias)
     if f.get("fciType") not in TIPOS_FCI_PERMITIDOS:
         estado = "❌ No permitido (no es money market)"
+    elif not f.get("operable", False):
+        estado = "⛔ No operable en IOL"
     elif t30 is None:
         estado = "⚪ Sin datos"
     elif t7 is not None and abs(t7 - t30) > cfg.max_desvio_estabilidad_pp:
@@ -117,7 +145,9 @@ for f in snap["get_fci_funds"]:
 for o in prop.alternativas:
     if o.tipo == "caucion":
         filas.append({"Instrumento": o.instrumento, "Nombre": "Caución colocadora" + (" (simulada)" if manual else ""),
-                      "Tipo": "caucion", "TNA 30d": o.tna, "TNA 7d": o.tna, "Estado": "✅ Apto"})
+                      "Tipo": "caucion", "TNA 30d": o.tna, "TNA 7d": o.tna,
+                      "Estado": "✅ Apto" if alcanzable(o)
+                      else f"⚠️ El monto no llega al mínimo ({pesos(minimo_caucion(o.dias))})"})
 df = pd.DataFrame(filas)
 df["Elegida"] = df["Instrumento"].eq(prop.elegida.instrumento).map({True: "⭐", False: ""})
 st.dataframe(
@@ -154,7 +184,7 @@ with g2:
         puntos += [{"Fecha": date.fromisoformat(fe), "Índice": v / base * 100, "Instrumento": activo} for fe, v in serie]
     if puntos:
         lineas = alt.Chart(pd.DataFrame(puntos)).mark_line(point=True).encode(
-            x=alt.X("Fecha:T", title=None),
+            x=alt.X("Fecha:T", title=None, axis=alt.Axis(format="%d/%m")),
             y=alt.Y("Índice:Q", scale=alt.Scale(zero=False), title="Base 100"),
             color=alt.Color("Instrumento:N", legend=alt.Legend(orient="bottom")),
             tooltip=["Instrumento", "Fecha:T", alt.Tooltip("Índice:Q", format=".3f")],
@@ -163,17 +193,38 @@ with g2:
 
 # ---------- Proyección ----------
 st.subheader("¿Cuánto ganás si la dejás quieta vs. si la invertís?")
-dias = st.slider("Días", 1, 90, 30)
-opciones_aptas = [o for o in prop.alternativas]
-proy = [{"Día": d, "Opción": "Sin invertir", "Ganancia": 0.0} for d in range(dias + 1)]
+MAX_DIAS = 90
+dias = st.slider("Días", 1, MAX_DIAS, 30)
+opciones_aptas = [o for o in prop.alternativas if alcanzable(o)]
+# Las rectas se dibujan siempre hasta MAX_DIAS con ejes fijos: así, al mover el slider,
+# se mueve la marca de "día N" sobre las rectas en lugar de reescalar el gráfico entero
+# (con interés simple la ganancia es lineal y un eje que se ajusta a N la hace ver idéntica).
+proy = [{"Día": d, "Opción": "Sin invertir", "Ganancia": 0.0} for d in range(MAX_DIAS + 1)]
 for o in opciones_aptas:
-    proy += [{"Día": d, "Opción": o.instrumento, "Ganancia": ganancia(prop.monto, o.tna, d)} for d in range(dias + 1)]
-chart = alt.Chart(pd.DataFrame(proy)).mark_line().encode(
-    x="Día:Q", y=alt.Y("Ganancia:Q", title="Ganancia ($)"),
-    color=alt.Color("Opción:N", legend=alt.Legend(orient="bottom")),
-    tooltip=["Opción", "Día", alt.Tooltip("Ganancia:Q", format=",.0f")],
+    proy += [{"Día": d, "Opción": o.instrumento, "Ganancia": ganancia(prop.monto, o.tna, d)}
+             for d in range(MAX_DIAS + 1)]
+df_proy = pd.DataFrame(proy)
+df_proy["Ganancia ($)"] = df_proy["Ganancia"].map(pesos)
+y_max = max(df_proy["Ganancia"].max(), 1.0)
+# La propuesta en verde, "Sin invertir" en gris y el resto en tonos de azul.
+otros = [o.instrumento for o in opciones_aptas if o.instrumento != prop.elegida.instrumento]
+nombres_proy = [prop.elegida.instrumento, *otros, "Sin invertir"]
+colores_proy = [VERDE, *["#60a5fa", AZUL, "#93c5fd", "#1e40af"][:len(otros)], GRIS]
+eje_pesos = alt.Axis(labelExpr="replace(format(datum.value, ',.0f'), /,/g, '.')")
+base = alt.Chart(df_proy).encode(
+    x=alt.X("Día:Q", scale=alt.Scale(domain=[0, MAX_DIAS]), title="Días"),
+    y=alt.Y("Ganancia:Q", scale=alt.Scale(domain=[0, y_max * 1.1]), title="Ganancia ($)", axis=eje_pesos),
+    color=alt.Color("Opción:N", legend=alt.Legend(orient="bottom"),
+                    scale=alt.Scale(domain=nombres_proy, range=colores_proy)),
+    tooltip=["Opción", "Día", "Ganancia ($)"],
 )
-st.altair_chart(chart, width="stretch")
+marca_dia = alt.Chart(pd.DataFrame({"Día": [dias]})).mark_rule(color=GRIS, strokeDash=[4, 4]).encode(x="Día:Q")
+puntos_n = base.transform_filter(alt.datum["Día"] == dias).mark_point(filled=True, size=80)
+etiquetas_n = base.transform_filter((alt.datum["Día"] == dias) & (alt.datum["Opción"] == prop.elegida.instrumento)).mark_text(align="left" if dias < MAX_DIAS * 0.7 else "right",
+                                                                 dx=8 if dias < MAX_DIAS * 0.7 else -8, dy=-14,
+                                                                 fontSize=13, fontWeight="bold").encode(
+    text="Ganancia ($):N")
+st.altair_chart(base.mark_line() + marca_dia + puntos_n + etiquetas_n, width="stretch")
 st.caption(f"Con la propuesta ganás {pesos(ganancia(prop.monto, prop.elegida.tna, dias))} en {dias} días "
            "(interés simple, sin reinvertir).")
 
