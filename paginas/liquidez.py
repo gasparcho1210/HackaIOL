@@ -9,6 +9,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from cartera.real import real_activa
 from liquidez.gestor import TIPOS_FCI_PERMITIDOS, Config, proponer
 from liquidez.presentacion import agrupar_iguales, separar_etiquetas
 from liquidez.rendimiento import diferencia_porcentual, ganancia, tna_de_serie
@@ -73,6 +74,14 @@ try:
 except (ValueError, UnicodeDecodeError) as e:  # json.JSONDecodeError es un ValueError
     st.error(f"No pude leer el snapshot: {e}")
     st.stop()
+
+# Con la cartera real activa, el saldo sale de get_portfolio (más nuevo que el del snapshot del gestor).
+real = real_activa(st.session_state)
+if real is not None and real.balances and real.saldo_ars is not None:
+    snap = {**snap, "get_balance": real.balances}
+    saldo_real = real.saldo_ars
+    st.caption(f"Saldo de tu cartera real (get_portfolio, {real.cuando}): {pesos(saldo_real)}. Las tasas y los FCI "
+               "son del snapshot del gestor.")
 
 # ---------- Parámetros ----------
 st.sidebar.header("2. Tu plata")

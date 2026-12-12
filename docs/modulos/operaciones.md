@@ -159,23 +159,33 @@ Ninguna orden se ejecutó: el MCP está en solo lectura.
 
 ## Cartera real o de ejemplo
 
-En la barra lateral de **todas las páginas** hay un selector **Cartera**:
+En la barra lateral de **todas las páginas** hay un selector **Cartera** y un botón **🔄 Actualizar cartera**:
 
 | Opción | Qué usa | Para qué |
 |---|---|---|
-| **Real** (por defecto) | `get_portfolio` del simulador de IOL, guardado en `datos/cartera/` ([prompt](../../prompts/cartera.md)) | Operar: solo se puede vender lo que la cuenta tiene |
+| **Auto** (por defecto) | La real si tiene activos; si no, la de ejemplo | No tener que cambiar nada a mano |
+| **Real** | `get_portfolio` del simulador de IOL, guardado en `datos/cartera/` | Operar: solo se puede vender lo que la cuenta tiene |
 | **De ejemplo** | 8 activos reales con cantidades inventadas (snapshot del radar) | Ver los análisis con una cartera armada |
 
-Arriba de cada página hay una etiqueta con la cartera elegida. La cuenta del simulador **no tiene posiciones**
-(snapshot del 12/12 16:32), así que con la cartera real:
+**Cómo se actualiza la cartera real.** La app llama a Claude Code con una sola herramienta permitida,
+`get_portfolio` (solo lectura), y guarda el resultado como `datos/cartera/snapshot_AAAA-MM-DD_HHhMM.json`. Lo hace:
 
-- **Resumen, Radar y Balances** analizan los 8 activos como **lista de seguimiento**, con los pesos de ejemplo.
-  La etiqueta lo aclara: no son tenencias tuyas.
-- **Operaciones** pone la cantidad en cartera de cada activo en 0. Una tenencia floja ya no da "vender": queda
-  **en seguimiento, no comprar por ahora**, con sus links y sin botón de pedido. Una venta manual se frena
-  ("la cartera tiene 0"). Las compras siguen, limitadas al saldo disponible menos la reserva.
+- al abrir la app, si el último snapshot tiene más de 10 minutos;
+- después de ejecutar órdenes;
+- cuando tocás **🔄 Actualizar cartera**.
 
-Con la cartera de ejemplo, las recomendaciones de venta vuelven, con el aviso de que IOL las va a rechazar.
+Sin Claude Code en la compu, se usa el último snapshot guardado ([prompt para sacarlo a mano](../../prompts/cartera.md)).
+
+**Con la cartera real activa** (etiqueta "Cartera: real" arriba de cada página):
+
+- **Resumen, Radar y Balances** analizan solo las acciones y CEDEARs que tenés, con sus pesos reales.
+- Los **FCI** (por ejemplo ADRDOLA) cuentan como **liquidez**, no como acciones.
+- Un activo real sin datos en el snapshot de noticias o de balances aparece como **"sin datos todavía"**, con el
+  prompt para generarlos. La app no inventa datos.
+- **Notificaciones y Operaciones** usan las cantidades y el saldo reales; solo se recomienda vender lo que tenés.
+- **Liquidez** usa el saldo real en pesos.
+
+Con la cartera de ejemplo, la etiqueta lo avisa, y las ventas sobre activos que no tenés las va a rechazar IOL.
 
 ## Controles de la app
 
@@ -264,8 +274,8 @@ Con **Enviar al agente**, cada paso (validación, ejecución) se anota solo en `
   el prompt para copiar. Para eso haría falta la API de Claude con el conector MCP (no está hecho).
 - **Una llamada tarda.** Validar un pedido puede llevar un minuto: Claude Code arranca y conecta el MCP cada vez.
 - **Snapshots.** El precio de referencia puede ser viejo; por eso Claude vuelve a pedir la cotización antes de validar.
-- **Análisis sobre la lista de seguimiento.** Resumen, Radar y Balances todavía no se rearman con la cartera real:
-  usan los 8 activos con pesos de ejemplo, y la etiqueta lo avisa. Notificaciones también usa esa lista.
+- **Datos de noticias y balances.** Un activo nuevo en la cartera no tiene análisis hasta que sacás un snapshot
+  nuevo del radar o de balances.
 - **Reglas simples.** Las recomendaciones no son asesoramiento financiero: no conocen tus objetivos ni impuestos.
 - **Solo pesos y BYMA.** No hay órdenes en dólares ni en NYSE/NASDAQ, ni caución tomadora.
 

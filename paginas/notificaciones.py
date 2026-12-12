@@ -19,6 +19,7 @@ import streamlit as st
 from notificaciones.automatico import NOMBRE_TAREA, Rutas, leer_estado, tarea_windows
 from notificaciones.alertas import (EVENTOS, NOMBRE_PAGINA, ORDEN_PRIORIDAD, PRIORIDADES, TIPOS_INVERSION,
                                     ConfigAlertas, armar_alertas)
+from cartera.real import real_activa
 from notificaciones.datos import cargar_fuentes
 from notificaciones.destinatarios import CANALES, Destinatario, cargar, filtrar, guardar, validar_destino
 from notificaciones.envio import (Credenciales, Registro, a_html, armar_mensaje, buscar_chats, credenciales,
@@ -85,7 +86,7 @@ dias_repetir = st.sidebar.slider("No repetir la misma alerta durante (días)", 1
                                  help="Si una alerta ya se mandó a un número, no se vuelve a mandar en estos días.")
 
 cfg = ConfigAlertas(intensidad, dias_noticia, dias_evento, float(liq_min), bal_min)
-fuentes, avisos_datos = cargar_fuentes(DATOS)
+fuentes, avisos_datos = cargar_fuentes(DATOS, real=real_activa(st.session_state))
 alertas = armar_alertas(fuentes, cfg)
 CRED = {"whatsapp": credenciales(RAIZ / ".env"), "telegram": credenciales_telegram(RAIZ / ".env")}
 url_app = os.environ.get("APP_URL") or leer_env(RAIZ / ".env").get("APP_URL", "")

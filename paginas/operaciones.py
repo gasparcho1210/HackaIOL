@@ -15,7 +15,7 @@ import pandas as pd
 import streamlit as st
 
 from notificaciones.datos import cargar_fuentes
-from cartera.real import modo_actual
+from cartera.real import real_activa
 from operaciones import agente_cli
 from operaciones.agente import (HORAS_REEJECUCION, Registro, armar_pedido, armar_prompt, ejecutadas_recientes,
                                 es_solo_lectura, leer_resultado, texto_modo_mcp, ultimo_modo_mcp)
@@ -66,9 +66,9 @@ pedido: list[Orden] = st.session_state.pedido
 
 # ---------- Datos ----------
 hechas_al_cargar = ejecutadas_recientes(registro.leer(), ahora())   # órdenes ya ejecutadas (no se repiten)
-fuentes, avisos_datos = cargar_fuentes(DATOS)
-modo_cartera = modo_actual(st.session_state)
-perm, saldo, cartera_ejemplo, avisos_perm = cargar_permitidos(DATOS, fuentes, modo_cartera)
+real = real_activa(st.session_state)
+fuentes, avisos_datos = cargar_fuentes(DATOS, real=real)
+perm, saldo, cartera_ejemplo, avisos_perm = cargar_permitidos(DATOS, fuentes, real)
 
 # ---------- Barra lateral: límites ----------
 st.sidebar.header("1. Límites de cada pedido")
@@ -303,6 +303,7 @@ def quitar_ejecutadas(resp: agente_cli.Respuesta) -> None:
     """Saca del carrito las órdenes ejecutadas: quedan solo en el registro."""
     hechas = {r["id"] for r in resp.resultados if r["estado"] == "ejecutada"}
     if hechas:
+        st.session_state.refrescar_cartera = True   # app.py vuelve a leer get_portfolio en el próximo rerun
         st.session_state.pedido[:] = [x for x in st.session_state.pedido if x.id not in hechas]
         st.session_state.aviso_op = ("success", f"Ejecutada{'s' if len(hechas) > 1 else ''} y fuera del pedido: "
                                      f"{', '.join(sorted(hechas))}. Quedan en el registro.")

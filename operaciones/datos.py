@@ -7,27 +7,27 @@ from pathlib import Path
 from notificaciones.alertas import Fuentes
 from notificaciones.datos import ultimo
 
-from cartera.real import cargar as cargar_real
+from cartera.real import CarteraReal
 from liquidez.gestor import TIPOS_FCI_PERMITIDOS
 
 from .ordenes import Permitidos
 
 
-def cargar_permitidos(datos: Path, fuentes: Fuentes, modo: str = "real") -> tuple[Permitidos, float, bool, list[str]]:
+def cargar_permitidos(datos: Path, fuentes: Fuentes, real: CarteraReal | None = None,
+                      ) -> tuple[Permitidos, float, bool, list[str]]:
     """Devuelve (permitidos, saldo en pesos T0, cartera de ejemplo, avisos).
 
     La lista de permitidos son los activos que se analizan (la lista del radar) más lo que haya en la cartera real.
-    Las cantidades salen de la cartera elegida: con la **real** (por defecto) son las de `get_portfolio`, así que
-    no se puede vender lo que la cuenta no tiene; con la de **ejemplo**, las inventadas del snapshot del radar.
+    Con `real` (la cartera real de IOL) las cantidades y el saldo salen de `get_portfolio`, así que no se puede
+    vender lo que la cuenta no tiene. Con `real=None` se usa la cartera de ejemplo (cantidades inventadas).
     Del snapshot del radar solo toma la cartera (ticker, tipo, cantidad, precio); nunca las noticias.
     """
     avisos: list[str] = []
-    perm, saldo, ejemplo = Permitidos(), 0.0, False
+    perm, saldo, ejemplo = Permitidos(), 0.0, real is None
     radar = ultimo(datos / "noticias")
     if radar:
         try:
             snap = json.loads(radar.read_text(encoding="utf-8"))
-            ejemplo = "EJEMPLO" in snap.get("nota", "").upper()
             for a in snap.get("cartera", []):
                 perm.tickers[str(a["ticker"]).upper()] = {
                     "tipo": a.get("tipo", ""), "descripcion": a.get("descripcion", ""),
@@ -36,22 +36,13 @@ def cargar_permitidos(datos: Path, fuentes: Fuentes, modo: str = "real") -> tupl
             avisos.append(f"No pude leer la cartera ({e!r}).")
     else:
         avisos.append("No hay snapshot de la cartera: no se pueden armar compras ni ventas.")
-    if modo == "real":
-        ejemplo = False
-        try:
-            real = cargar_real(datos)
-        except ValueError as e:
-            real = None
-            avisos.append(f"Cartera real: {e}.")
-        if real is None:
-            avisos.append("No hay snapshot de la cartera real (get_portfolio): se toma como vacía, sin ventas posibles.")
-        for t, info in perm.tickers.items():
+    if real is not None:
+        for info in perm.tickers.values():
             info["cantidad"] = 0.0
-        for t, pos in (real.posiciones.items() if real else []):
-            info = perm.tickers.setdefault(t, {"tipo": "", "descripcion": "", "precio": None})
-            info["cantidad"] = pos["cantidad"]
-            if not info.get("precio") and pos["valuacion"]:
-                info["precio"] = pos["valuacion"] / pos["cantidad"]
+        for t, pos in real.activos.items():
+            info = perm.tickers.setdefault(t, {"tipo": pos.tipo, "descripcion": pos.descripcion, "precio": None})
+            info["cantidad"] = pos.cantidad
+            info["precio"] = pos.precio or info.get("precio")   # el precio de get_portfolio es el más nuevo
     liq = ultimo(datos)
     if liq:
         try:
@@ -61,6 +52,8 @@ def cargar_permitidos(datos: Path, fuentes: Fuentes, modo: str = "real") -> tupl
                          if f.get("fciType") in TIPOS_FCI_PERMITIDOS and f.get("operable")}
         except (ValueError, KeyError, TypeError) as e:
             avisos.append(f"No pude leer el saldo ({e!r}).")
+    if real is not None and real.saldo_ars is not None:
+        saldo = real.saldo_ars
     if fuentes.analisis:
         for e in fuentes.analisis.empresas:
             if e.precio_dudoso:

@@ -11,6 +11,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from cartera.pagina import avisar_sin_datos
+from cartera.real import aplicar_balances, aplicar_radar, real_activa
 from balances.analisis import analizar, leer_snapshot as leer_balances
 from noticias.radar import armar_radar, leer_snapshot as leer_radar, texto_seguro
 from resumen.puntaje import COMPONENTES, ConfigResumen, armar_resumen, leer_snapshot_precios, series
@@ -53,11 +55,19 @@ if p_radar is None:
     st.error("No hay snapshots del radar en datos/noticias/: la cartera y sus pesos salen de ahí.")
     st.stop()
 try:
-    snap_radar = leer_radar(p_radar.read_text(encoding="utf-8"))
-    analisis = analizar(leer_balances(p_bal.read_text(encoding="utf-8"))) if p_bal else None
+    real = real_activa(st.session_state)
+    snap_radar_orig = leer_radar(p_radar.read_text(encoding="utf-8"))
+    snap_bal_orig = leer_balances(p_bal.read_text(encoding="utf-8")) if p_bal else None
+    snap_radar = aplicar_radar(snap_radar_orig, real)
+    analisis = analizar(aplicar_balances(snap_bal_orig, real)) if snap_bal_orig else None
     snap_pre = leer_snapshot_precios(p_pre.read_text(encoding="utf-8")) if p_pre else None
 except (ValueError, UnicodeDecodeError) as e:
     st.error(f"No pude leer un snapshot: {e}")
+    st.stop()
+
+avisar_sin_datos(real, snap_radar_orig, snap_bal_orig)
+if real is not None and not snap_radar["cartera"]:
+    st.info("Tu cartera real no tiene acciones, CEDEARs ni bonos para puntuar.")
     st.stop()
 
 st.sidebar.header("2. Cuánto pesa cada fuente")

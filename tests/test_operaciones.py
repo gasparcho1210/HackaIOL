@@ -105,29 +105,87 @@ def test_recomendaciones_siguen_las_reglas(reales):
 
 
 def test_con_la_cartera_real_vacia_no_se_recomienda_vender(reales):
+    from cartera.real import CarteraReal
     fuentes, _, saldo, _ = reales
-    perm, _, ejemplo, _ = cargar_permitidos(DATOS, fuentes, "real")
+    perm, _, ejemplo, _ = cargar_permitidos(DATOS, fuentes, CarteraReal())
     assert ejemplo is False and all(i["cantidad"] == 0 for i in perm.tickers.values())
     recs = recomendar(fuentes, perm, saldo)
     assert not any(r.orden and r.orden.operacion == "venta" for r in recs)
-    assert any(r.orden is None for r in recs)        # las flojas quedan en seguimiento
     o = Orden("venta", "NVDA", cantidad=1, precio_ref=1000.0)
     assert any("la cartera tiene 0" in e for e in validar_orden(o, perm, Limites()))
-    perm_ej, _, ejemplo, _ = cargar_permitidos(DATOS, fuentes, "ejemplo")
-    assert ejemplo is True
-    assert any(r.orden and r.orden.operacion == "venta" for r in recomendar(fuentes, perm_ej, saldo))
+    perm_ej, _, ejemplo, _ = cargar_permitidos(DATOS, fuentes, None)
+    assert ejemplo is True and perm_ej.tickers["NVDA"]["cantidad"] == 120
 
 
-def test_cartera_real_con_posiciones():
+PORTFOLIO = {"balances": {"arg_ars": {"available": {"t0": 2568594.84}}}, "positions": [
+    {"quantity": 250839.2077, "valuation": 5000151.0, "unit_price": 19.93369,
+     "asset": {"symbol": "ADRDOLA", "type": "Fondo Común de Inversión", "description": "Adcap", "market": "BCBA"}},
+    {"quantity": 52, "valuation": 497588.52, "unit_price": 9583.36,
+     "asset": {"symbol": "NVDA", "type": "CEDEARS", "description": "Cedear Nvidia", "market": "BCBA"}},
+    {"quantity": 212, "valuation": 943474.2, "unit_price": 4442.81,
+     "asset": {"symbol": "PAMP", "type": "ACCIONES", "description": "Pampa Energía", "market": "BCBA"}},
+    {"quantity": 10, "valuation": 1000, "unit_price": 100,
+     "asset": {"symbol": "ZZZZ", "type": "ACCIONES", "description": "Sin datos", "market": "BCBA"}},
+    {"quantity": 0, "asset": {"symbol": "GGAL", "type": "ACCIONES"}}, "basura"]}
+
+
+def real_de_prueba():
     from cartera.real import leer_cartera_real
-    texto = json.dumps({"fecha": "2026-12-12", "hora": "16:32", "get_portfolio": {"positions": [
-        {"asset": "nvda", "quantity": 12, "valuation": 120000, "market": "BCBA"},
-        {"asset": "GGAL", "quantity": 0}, "basura"]}})
-    c = leer_cartera_real(texto)
-    assert c.posiciones == {"NVDA": {"cantidad": 12.0, "valuacion": 120000.0, "mercado": "BCBA"}}
+    return leer_cartera_real(json.dumps({"fecha": "2026-12-12", "hora": "17:08", "get_portfolio": PORTFOLIO}))
+
+
+def test_cartera_real_con_el_formato_del_mcp():
+    from cartera.real import leer_cartera_real
+    c = real_de_prueba()
+    assert set(c.posiciones) == {"ADRDOLA", "NVDA", "PAMP", "ZZZZ"}       # GGAL con 0 no cuenta
+    assert c.posiciones["ADRDOLA"].tipo == "fci" and set(c.fcis) == {"ADRDOLA"}
+    assert c.posiciones["NVDA"].tipo == "cedear" and c.posiciones["PAMP"].tipo == "accion"
+    assert set(c.activos) == {"NVDA", "PAMP", "ZZZZ"} and c.saldo_ars == 2568594.84
+    assert c.posiciones["PAMP"].precio == 4442.81 and c.cuando == "12/12 17:08"
     assert leer_cartera_real(json.dumps({"get_portfolio": {"positions": []}})).vacia
     with pytest.raises(ValueError):
         leer_cartera_real("{}")
+
+
+def test_auto_usa_la_real_si_tiene_activos():
+    from cartera.real import CarteraReal, efectiva
+    real = real_de_prueba()
+    assert efectiva("auto", real) is real
+    assert efectiva("auto", CarteraReal()) is None          # vacía -> ejemplo
+    assert efectiva("auto", None) is None                   # sin snapshot -> ejemplo
+    assert efectiva("ejemplo", real) is None
+    assert efectiva("real", None).vacia                     # real a mano sin snapshot: vacía, no la de ejemplo
+
+
+def test_los_analisis_usan_solo_las_tenencias_reales():
+    from cartera.real import sin_datos
+    real = real_de_prueba()
+    fuentes, _ = cargar_fuentes(DATOS, real=real)
+    assert {a.ticker for a in fuentes.radar.activos} == {"NVDA", "PAMP", "ZZZZ"}   # sin FCI y sin el ejemplo
+    assert {t.ticker for t in fuentes.resumen.tenencias} == {"NVDA", "PAMP", "ZZZZ"}
+    assert {e.ticker for e in fuentes.analisis.empresas} == {"NVDA", "PAMP"}
+    pesos = {a.ticker: a.peso for a in fuentes.radar.activos}
+    assert abs(pesos["PAMP"] - 943474.2 / (943474.2 + 497588.52 + 1000)) < 1e-9
+    assert fuentes.saldo_libre == 2568594.84                 # el saldo sale de get_portfolio
+    snap_radar = json.loads(sorted((DATOS / "noticias").glob("snapshot_*.json"))[-1].read_text(encoding="utf-8"))
+    snap_bal = json.loads(sorted((DATOS / "balances").glob("snapshot_*.json"))[-1].read_text(encoding="utf-8"))
+    assert sin_datos(real, snap_radar, snap_bal) == {"radar": ["ZZZZ"], "balances": ["ZZZZ"]}
+    z = next(t for t in fuentes.resumen.tenencias if t.ticker == "ZZZZ")
+    assert z.componentes["noticias"] is None and z.componentes["balance"] is None   # nada inventado
+
+
+def test_operaciones_con_la_cartera_real():
+    real = real_de_prueba()
+    fuentes, _ = cargar_fuentes(DATOS, real=real)
+    perm, saldo, ejemplo, _ = cargar_permitidos(DATOS, fuentes, real)
+    assert ejemplo is False and saldo == 2568594.84
+    assert perm.tickers["NVDA"]["cantidad"] == 52 and perm.tickers["MELI"]["cantidad"] == 0
+    assert perm.tickers["PAMP"]["precio"] == 4442.81
+    for r in recomendar(fuentes, perm, saldo):
+        if r.orden and r.orden.operacion == "venta":
+            assert r.orden.cantidad <= perm.tickers[r.orden.activo]["cantidad"]
+        if r.orden and r.orden.operacion in ("compra", "caucion", "fci_suscripcion"):
+            assert r.orden.monto <= saldo
 
 
 def _fuentes_fijas():

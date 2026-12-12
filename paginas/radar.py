@@ -12,6 +12,8 @@ import pandas as pd
 import streamlit as st
 
 from noticias.fuentes import cargar_lista_blanca, factor_paywall, pesos_por_nivel
+from cartera.pagina import avisar_sin_datos
+from cartera.real import aplicar_radar, real_activa
 from noticias.radar import ConfigRadar, armar_radar, leer_snapshot, texto_seguro, url_segura
 
 DATOS = Path(__file__).parent.parent / "datos" / "noticias"
@@ -66,6 +68,13 @@ try:
         st.stop()
 except (ValueError, UnicodeDecodeError) as e:
     st.error(f"No pude leer el snapshot: {e}")
+    st.stop()
+# Cartera real (si está activa): pesos y alertas solo sobre lo que tenés. Las noticias de otros activos se ignoran.
+real = real_activa(st.session_state)
+avisar_sin_datos(real, snap, None, ("radar",))
+snap = aplicar_radar(snap, real)
+if real is not None and not snap["cartera"]:
+    st.info("Tu cartera real no tiene acciones, CEDEARs ni bonos para analizar.")
     st.stop()
 
 st.sidebar.header("2. Reglas")
