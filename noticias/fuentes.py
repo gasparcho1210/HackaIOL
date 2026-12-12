@@ -1,6 +1,6 @@
 """Búsqueda de noticias por RSS y APIs, filtrada por una lista blanca de fuentes por niveles.
 
-Dos carriles (ver noticias/README.md):
+Dos carriles (ver docs/modulos/noticias.md):
 - Verdad dura: hechos relevantes de la SEC (8-K de empresas de EE.UU., 6-K de ADRs argentinos).
   Son hechos: no se clasifican por sentimiento.
 - Contexto: RSS de Yahoo Finance y Nasdaq por ticker, Google Noticias por consulta y, si hay clave,

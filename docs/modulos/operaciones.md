@@ -1,4 +1,6 @@
-# Operar con el agente
+# Módulo: operaciones (Operar con el agente)
+
+> **Estado:** ✅ v0.1. MCP en solo lectura: Claude valida, no ejecuta.
 
 Página **🤖 Operar con el agente** (`paginas/operaciones.py`), código en `operaciones/`.
 
@@ -151,4 +153,17 @@ La app no guarda `validation_id`, links de confirmación ni datos de la cuenta.
    cambia el usuario.
 4. Pegá el JSON del resultado en la página.
 
-Seguridad: ver [docs/seguridad.md](../seguridad.md#operar-con-el-agente).
+## Limitaciones
+
+- **Las reglas del prompt las cumple Claude, no un sistema que lo obligue.** La defensa dura es el modo de acceso
+  del MCP (solo lectura) y la confirmación del usuario cuando IOL la pide.
+- **Copiar y pegar.** El pedido viaja de la app a Claude a mano. Es a propósito (sin credenciales en la app), pero
+  es un paso más.
+- **Snapshots.** El precio de referencia puede ser viejo; por eso Claude vuelve a pedir la cotización antes de validar.
+- **Cartera de ejemplo.** La cuenta del simulador no tiene posiciones: las ventas recomendadas las rechaza IOL.
+- **Reglas simples.** Las recomendaciones no son asesoramiento financiero: no conocen tus objetivos ni impuestos.
+- **Solo pesos y BYMA.** No hay órdenes en dólares ni en NYSE/NASDAQ, ni caución tomadora.
+
+## Seguridad
+
+Ver [docs/seguridad.md](../seguridad.md#operar-con-el-agente). Tests en `tests/test_operaciones.py`.
