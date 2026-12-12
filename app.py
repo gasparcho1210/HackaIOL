@@ -1,4 +1,4 @@
-"""Front del proyecto: resumen de cartera, gestor de liquidez, radar de noticias y análisis de balances.
+"""Front del proyecto: resumen de cartera, gestor de liquidez, radar de noticias, análisis de balances y notificaciones.
 
 Correr con:
     streamlit run app.py
@@ -12,5 +12,6 @@ pagina = st.navigation([
     st.Page("paginas/liquidez.py", title="Gestor de liquidez", icon="💸"),
     st.Page("paginas/radar.py", title="Radar de noticias", icon="📰"),
     st.Page("paginas/balances.py", title="Análisis de balances", icon="📊"),
+    st.Page("paginas/notificaciones.py", title="Notificaciones", icon="📲"),
 ])
 pagina.run()
