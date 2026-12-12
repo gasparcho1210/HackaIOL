@@ -9,7 +9,7 @@ from notificaciones.datos import cargar_fuentes
 from operaciones.agente import Registro, armar_pedido, armar_prompt, leer_resultado
 from operaciones.datos import cargar_permitidos
 from operaciones.ordenes import Limites, Orden, Permitidos, validar_orden, validar_pedido
-from operaciones.recomendaciones import recomendar
+from operaciones.recomendaciones import ConfigRecomendaciones, recomendar
 
 RAIZ = Path(__file__).parent.parent
 DATOS = RAIZ / "datos"
@@ -78,18 +78,56 @@ def test_modo_autonomo_limita_operaciones_y_total():
     assert any("no está permitido" in e for e in err)
 
 
-def test_recomendaciones_con_los_datos_del_12_12(reales):
+def test_recomendaciones_siguen_las_reglas(reales):
+    """No depende de qué tenencia está floja hoy: comprueba la regla contra los puntajes del snapshot."""
     fuentes, perm, saldo, ejemplo = reales
-    recs = recomendar(fuentes, perm, saldo, cartera_de_ejemplo=ejemplo)
+    cfg = ConfigRecomendaciones()
+    recs = recomendar(fuentes, perm, saldo, cfg=cfg, cartera_de_ejemplo=ejemplo)
     por = {r.orden.activo: r for r in recs}
-    assert por["ADRDOLA"].orden.operacion == "fci_suscripcion" and por["ADRDOLA"].basada_en == ["liquidez"]
-    assert por["MELI"].orden.operacion == "venta" and set(por["MELI"].basada_en) == {"resumen", "radar", "balances"}
-    assert por["NVDA"].orden.operacion == "venta"
-    assert por["PAMP"].orden.operacion == "compra" and por["PAMP"].orden.monto  # compra a mercado por monto
-    assert "YPFD" not in por and "YPFD" in perm.bloqueados   # precio dudoso: no se recomienda operar
+    liq = fuentes.propuesta.elegida
+    assert por[liq.instrumento].basada_en == ["liquidez"]
+    for t in fuentes.resumen.tenencias:
+        negativos = [k for k, v in t.componentes.items() if v is not None and v < 0]
+        floja = (t.total is not None and t.total <= cfg.reducir_si_total and len(negativos) >= cfg.negativos_minimos)
+        if t.ticker in perm.bloqueados:
+            assert t.ticker not in por
+        elif floja:
+            assert por[t.ticker].orden.operacion == "venta"
+            assert "resumen" in por[t.ticker].basada_en
+        elif t.ticker in por:
+            assert por[t.ticker].orden.operacion == "compra" and not negativos
+            assert por[t.ticker].orden.monto  # compra a mercado por monto
     for r in recs:
         assert r.links and all(p.startswith("paginas/") and (RAIZ / p).exists() for p, _ in r.links)
     assert validar_pedido([r.orden for r in recs], perm, Limites(), saldo) == []
+
+
+def _fuentes_fijas():
+    """Datos de prueba fijos: una tenencia floja (noticias y balance negativos) y una fuerte."""
+    from datetime import date
+    from types import SimpleNamespace as NS
+
+    from notificaciones.alertas import Fuentes
+    floja = NS(ticker="MELI", peso=0.13, total=-0.3, variacion=0.05,
+               componentes={"noticias": -0.4, "balance": -0.33, "precio": 0.3})
+    fuerte = NS(ticker="PAMP", peso=0.09, total=0.5, variacion=0.05,
+                componentes={"noticias": 0.1, "balance": 1.0, "precio": 0.5})
+    radar = NS(activos=[NS(ticker="MELI", puntaje=-0.4, n_noticias=3, alerta=True)])
+    analisis = NS(empresas=[NS(ticker="MELI", semaforo={"pe": "flojo", "roe": "bueno"}),
+                            NS(ticker="PAMP", semaforo={"roe": "bueno", "pe": "bueno"})])
+    perm = Permitidos(tickers={"MELI": {"cantidad": 60, "precio": 20_000.0},
+                               "PAMP": {"cantidad": 200, "precio": 4_000.0}})
+    return Fuentes(date(2026, 12, 12), NS(tenencias=[floja, fuerte]), radar, analisis), perm
+
+
+def test_regla_de_venta_y_compra_con_datos_fijos():
+    fuentes, perm = _fuentes_fijas()
+    recs = {r.orden.activo: r for r in recomendar(fuentes, perm, saldo=10_000_000)}
+    meli, pamp = recs["MELI"], recs["PAMP"]
+    assert meli.orden.operacion == "venta" and meli.orden.cantidad == 15          # 25% de 60
+    assert meli.basada_en == ["resumen", "radar", "balances"]
+    assert pamp.orden.operacion == "compra" and pamp.orden.monto == 237 * 4_000.0  # 10% de (10M − reserva)
+    assert pamp.basada_en == ["resumen", "balances"]
 
 
 def test_ningun_texto_de_noticias_llega_al_pedido(reales):
