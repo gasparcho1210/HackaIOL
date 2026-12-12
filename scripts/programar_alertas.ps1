@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Registra (o quita) la tarea de Windows que manda las alertas nuevas cada N minutos.
 
@@ -36,14 +36,16 @@ if ($Quitar) {
 
 if (-not (Test-Path $Script)) { throw "No encuentro $Script. Corré este script desde la carpeta del proyecto." }
 
-$Python = Join-Path $Raiz ".venv\Scripts\python.exe"
+# pythonw.exe corre sin abrir una ventana negra cada N minutos (el script escribe en su log).
+$Python = Join-Path $Raiz ".venv\Scripts\pythonw.exe"
+if (-not (Test-Path $Python)) { $Python = Join-Path $Raiz ".venv\Scripts\python.exe" }
 if (-not (Test-Path $Python)) {
     $Python = (Get-Command python -ErrorAction SilentlyContinue).Source
     if (-not $Python) { throw "No encuentro Python. Creá el entorno con: python -m venv .venv" }
 }
 
 if ($Probar) {
-    & $Python $Script
+    & ($Python -replace "pythonw\.exe$", "python.exe") $Script   # con ventana, para ver la salida
     exit $LASTEXITCODE
 }
 

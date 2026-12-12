@@ -1,8 +1,9 @@
 # MCP IOL: asistente de inversiones
 
 Proyecto que usa Claude con el **MCP de InvertirOnline (IOL)** para ayudar a manejar una cartera.
-Claude junta los datos, el código Python los procesa y una app web los muestra. **El código no opera:** propone,
-avisa y dice con qué herramienta validar.
+Claude junta los datos, el código Python los procesa y una app web los muestra. **Los análisis no operan:** proponen
+y avisan. La única sección que puede terminar en una orden real es *Operar con el agente*, y ejecuta solo lo que
+confirmás, orden por orden.
 
 ![Resumen de cartera](docs/img/resumen.jpg)
 

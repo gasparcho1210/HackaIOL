@@ -222,10 +222,6 @@ def url_sec(simbolo: str, formulario: str = "8-K") -> str:
             f"&count=10&output=atom&CIK={urllib.parse.quote(simbolo)}")
 
 
-def url_sec_8k(ticker: str) -> str:
-    return url_sec(ticker, "8-K")
-
-
 def url_yahoo(simbolo: str) -> str:
     return f"https://feeds.finance.yahoo.com/rss/2.0/headline?s={urllib.parse.quote(simbolo)}&region=US&lang=en-US"
 

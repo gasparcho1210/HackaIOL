@@ -47,7 +47,20 @@ class Respuesta:
 
 
 def binario() -> str | None:
-    return os.environ.get("CLAUDE_BIN") or shutil.which("claude")
+    """Ruta de Claude Code: CLAUDE_BIN (si existe) o el comando `claude` del PATH."""
+    propio = os.environ.get("CLAUDE_BIN")
+    if propio:
+        return propio if (Path(propio).is_file() or shutil.which(propio)) else None
+    return shutil.which("claude") or claude_de_escritorio()
+
+
+def claude_de_escritorio(base: str | None = None) -> str | None:
+    """Windows: el claude.exe que trae la app de escritorio de Claude (no queda en el PATH). El más nuevo."""
+    base = base if base is not None else os.environ.get("LOCALAPPDATA", "")
+    if not base:
+        return None
+    candidatos = list(Path(base).glob("Claude-Data/*/claude-code/*/*/claude.exe"))
+    return str(max(candidatos, key=lambda p: p.stat().st_mtime)) if candidatos else None
 
 
 def herramientas(nombres: list[str], servidor: str = SERVIDOR) -> list[str]:
@@ -78,8 +91,12 @@ def correr(prompt: str, permitidas: list[str], tiempo: int, cwd: Path | None = N
         error = " ".join((p.stderr or salida or "sin salida").split())[:300]
         raise AgenteNoDisponible(f"Claude Code terminó con error (código {p.returncode}): {error}") from None
     if datos.get("is_error") or datos.get("subtype") not in (None, "success"):
-        raise AgenteNoDisponible(f"El agente no pudo terminar ({datos.get('subtype', 'error')}): "
-                                 f"{str(datos.get('result', ''))[:300]}")
+        detalle = _linea(datos.get("result", ""), 300)
+        if any(p in detalle.lower() for p in ("authentication error", "not signed in", "not logged in", "/login", "invalid api key")):
+            raise AgenteNoDisponible("Claude Code no tiene la sesión iniciada. Abrí una terminal, escribí `claude` y "
+                                     f"entrá con tu cuenta. Detalle: {detalle}")
+        motivo = datos.get("subtype") if datos.get("subtype") not in (None, "success") else "error"
+        raise AgenteNoDisponible(f"El agente no pudo terminar ({motivo}): {detalle}")
     return datos
 
 

@@ -1,7 +1,9 @@
 """Página de operaciones con el agente (la abre app.py).
 
-Arma pedidos de orden (manuales o desde las recomendaciones), los controla con límites fijos y genera el prompt
-para que Claude los valide y ejecute con el MCP de IOL. La app no llama al MCP ni opera.
+Arma pedidos de orden (manuales o desde las recomendaciones) y los controla con límites fijos. Con **Enviar al
+agente** se los pasa a Claude Code (`claude -p`, ver operaciones/agente_cli.py), que valida con el MCP de IOL; cada
+orden se ejecuta recién cuando el usuario toca **Confirmar y ejecutar**. Sin Claude Code, genera el prompt para copiar.
+La app nunca habla directo con la API de IOL ni guarda credenciales.
 """
 from __future__ import annotations
 
