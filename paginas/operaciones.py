@@ -15,6 +15,8 @@ import pandas as pd
 import streamlit as st
 
 from notificaciones.datos import cargar_fuentes
+from cartera.real import modo_actual
+from operaciones import agente_cli
 from operaciones.agente import Registro, armar_pedido, armar_prompt, leer_resultado
 from operaciones.datos import cargar_permitidos
 from operaciones.ordenes import (OPERACIONES, PLAZOS, TIPOS_ORDEN, USA_PLATA, Limites, Orden, limpiar, pesos,
@@ -58,7 +60,8 @@ pedido: list[Orden] = st.session_state.pedido
 
 # ---------- Datos ----------
 fuentes, avisos_datos = cargar_fuentes(DATOS)
-perm, saldo, cartera_ejemplo, avisos_perm = cargar_permitidos(DATOS, fuentes)
+modo_cartera = modo_actual(st.session_state)
+perm, saldo, cartera_ejemplo, avisos_perm = cargar_permitidos(DATOS, fuentes, modo_cartera)
 
 # ---------- Barra lateral: límites ----------
 st.sidebar.header("1. Límites de cada pedido")
@@ -81,10 +84,10 @@ st.title("🤖 Operar con el agente")
 st.caption(f"Datos del {fuentes.fecha:%d/%m/%Y}. Saldo en pesos (T0) del snapshot: **{pesos(saldo)}**.")
 st.markdown(
     "Esta sección arma **pedidos de orden** para que Claude los valide y los ejecute con el **MCP de IOL**. "
-    "La app no se conecta a IOL: arma el pedido, le aplica los controles de seguridad y te da el texto para "
-    "pegar en una sesión de Claude que tenga el MCP. Claude valida cada orden con `validate_*`, te muestra el "
-    "costo y **ejecuta solo lo que vos confirmás**, una orden por vez. Después pegás acá el resultado y queda "
-    "en el registro.")
+    "La app arma el pedido, le aplica los controles de seguridad y, con **Enviar al agente**, se lo pasa a "
+    "**Claude Code** en esta compu. El agente valida cada orden con `validate_*` y la app te muestra el resultado. "
+    "Tocás **Confirmar y ejecutar** en cada orden que quieras, y recién ahí el agente la ejecuta. Todo queda en el "
+    "registro. Si esta compu no tiene Claude Code, la app te da el prompt para pegarlo a mano.")
 st.graphviz_chart("""
 digraph {
   rankdir=LR; node [shape=box, style="rounded,filled", fillcolor="#f3f4f6", fontname="sans-serif", fontsize=11];
@@ -95,7 +98,7 @@ digraph {
   U [label="¿Confirmás\\nesta orden?", shape=diamond, fillcolor="#fecaca"];
   E [label="place_order /\\nsubscribe_fci /\\nplace_caucion", fillcolor="#bbf7d0"];
   G [label="Registro"];
-  M -> P; R -> P; P -> C [label="prompt + JSON"]; C -> U; U -> E [label="sí"]; U -> G [label="no"]; E -> G;
+  M -> P; R -> P; P -> C [label="Enviar al agente\\n(claude -p)"]; C -> U [label="validación"]; U -> E [label="Confirmar"]; U -> G [label="no"]; E -> G;
 }
 """, width="stretch")
 st.info("**Estado del MCP:** la cuenta conectada es el **simulador de IOL** y el MCP está en **solo lectura**. "
@@ -103,9 +106,6 @@ st.info("**Estado del MCP:** la cuenta conectada es el **simulador de IOL** y el
         "hay que cambiar el modo de acceso del MCP a operación (lo hacés vos, en IOL o pidiéndoselo a Claude).")
 for a in avisos_datos + avisos_perm:
     st.warning(a)
-if cartera_ejemplo:
-    st.warning("**Cartera de ejemplo:** la cuenta del simulador no tiene posiciones. Las compras, cauciones y FCI se "
-               "pueden validar con el saldo real del simulador; las **ventas** las va a rechazar IOL.")
 if "aviso_op" in st.session_state:
     tipo, texto = st.session_state.pop("aviso_op")
     getattr(st, tipo)(texto)
@@ -182,13 +182,16 @@ with tab_rec:
     for i, r in enumerate(recs):
         with st.container(border=True):
             a, b = st.columns([4, 1])
-            a.markdown(f"**{PRIORIDAD[r.prioridad]} · {r.titulo}**")
+            a.markdown(f"**{'👀 Seguimiento' if r.orden is None else PRIORIDAD[r.prioridad]} · {r.titulo}**")
             a.markdown("\n".join(f"- {m}" for m in r.motivos))
             for av in r.avisos:
                 a.caption(f"⚠️ {av}")
             cols = a.columns(len(r.links))
             for col, (pag, nombre) in zip(cols, r.links):
                 col.page_link(pag, label=f"Ver en {nombre}", icon="➡️")
+            if r.orden is None:
+                b.caption("Sin operación: no está en tu cartera.")
+                continue
             ya = any(x.id == r.orden.id for x in pedido)
             if b.button("✓ En el pedido" if ya else "Agregar al pedido", key=f"rec_{i}", disabled=ya,
                         width="stretch"):
@@ -232,7 +235,7 @@ with tab_auto:
         # Las recomendaciones se rearman con el tope del modo autónomo, así entran en el pedido.
         lim_auto = Limites(min(float(tope), float(auto_total)), float(reserva), auto_ordenes, desvio)
         aptas = [r for r in recomendar(fuentes, perm, saldo, lim_auto, cfg_rec, cartera_ejemplo)
-                 if r.prioridad in auto_prio and r.orden.operacion in auto_ops]
+                 if r.orden and r.prioridad in auto_prio and r.orden.operacion in auto_ops]
         st.caption(f"{len(aptas)} recomendación(es) entran en estos límites.")
         if st.button("Agregar al pedido las recomendaciones que entran", disabled=not aptas):
             for r in aptas[:auto_ordenes]:
@@ -240,6 +243,80 @@ with tab_auto:
             st.rerun()
     else:
         autonomo = False
+
+
+ICONO = {"validada": "✅", "ejecutada": "🟢", "rechazada": "❌", "no_ejecutada": "⏸️", "pendiente_confirmacion": "🔗"}
+
+
+def anotar_resultados(id_pedido: str, paso: str, resp: agente_cli.Respuesta) -> None:
+    """Al registro: estado y mensaje de cada orden. Sin links de confirmación ni validation_id."""
+    registro.anotar("resultado", {"pedido": id_pedido, "paso": paso, "modo_mcp": resp.modo_mcp,
+                                  "resultados": [{k: r[k] for k in ("id", "estado", "mensaje")} for r in resp.resultados]},
+                    ahora())
+
+
+def actualizar(val: dict, resp: agente_cli.Respuesta) -> None:
+    nuevos = {r["id"]: r for r in resp.resultados}
+    val["resp"].resultados = [nuevos.get(r["id"], r) for r in val["resp"].resultados]
+    val["resp"].modo_mcp = resp.modo_mcp or val["resp"].modo_mcp
+
+
+def solo_lectura(modo: str) -> bool:
+    return "read" in modo.lower() or "lectura" in modo.lower()
+
+
+def ejecutar_autonomo(ped: dict, resp: agente_cli.Respuesta) -> None:
+    """Modo autónomo: ejecuta las órdenes validadas, una por vez. Si fallan dos, para."""
+    if solo_lectura(resp.modo_mcp):
+        return
+    val, fallas = st.session_state.validacion, 0
+    ordenes = {o["id"]: o for o in ped["ordenes"]}
+    for r in [r for r in resp.resultados if r["estado"] == "validada"]:
+        if fallas >= 2:
+            break
+        try:
+            r2 = agente_cli.ejecutar(ordenes[r["id"]], ped["pedido"], cwd=RAIZ)
+        except agente_cli.AgenteNoDisponible as e:
+            r2 = agente_cli.Respuesta([{"id": r["id"], "estado": "no_ejecutada", "mensaje": str(e)[:300]}])
+        actualizar(val, r2)
+        anotar_resultados(ped["pedido"], "ejecucion_autonoma", r2)
+        fallas += r2.resultados[0]["estado"] != "ejecutada"
+
+
+def mostrar_validacion(val: dict) -> None:
+    ped, resp = val["pedido"], val["resp"]
+    ordenes = {o["id"]: o for o in ped["ordenes"]}
+    st.markdown(f"**Respuesta del agente · pedido `{ped['pedido']}`** · modo del MCP: `{resp.modo_mcp or 'sin dato'}`"
+                + (f" · costo de la llamada: US$ {resp.costo_usd:.3f}" if resp.costo_usd else ""))
+    for a in resp.avisos:
+        st.warning(a)
+    lectura = solo_lectura(resp.modo_mcp)
+    if lectura:
+        st.info("El MCP está en **solo lectura**: el agente validó, pero no puede ejecutar. Para ejecutar, cambiá el "
+                "modo de acceso del MCP a operación (lo decidís vos) y volvé a enviar el pedido.")
+    for r in resp.resultados:
+        o = ordenes.get(r["id"], {})
+        with st.container(border=True):
+            c1, c2 = st.columns([4, 1])
+            c1.markdown(f"{ICONO.get(r['estado'], '•')} **{r['id']}** · {o.get('operacion', '')} {o.get('activo', '')}"
+                        f" · *{r['estado'].replace('_', ' ')}*")
+            c1.caption(r.get("mensaje") or "")
+            if r.get("costo_estimado"):
+                c1.caption(f"Costo estimado según IOL: {r['costo_estimado']}")
+            if r.get("link_confirmacion"):
+                c1.link_button("Confirmar en IOL", r["link_confirmacion"])
+            if r["estado"] == "validada" and ped["modo"] != "autonomo":
+                if c2.button("Confirmar y ejecutar", key=f"ej_{ped['pedido']}_{r['id']}", type="primary",
+                             disabled=lectura, width="stretch"):
+                    try:
+                        with st.spinner(f"Ejecutando {r['id']}…"):
+                            r2 = agente_cli.ejecutar(o, ped["pedido"], cwd=RAIZ)
+                    except agente_cli.AgenteNoDisponible as e:
+                        r2 = agente_cli.Respuesta([{"id": r["id"], "estado": "no_ejecutada", "mensaje": str(e)[:300]}])
+                    actualizar(val, r2)
+                    anotar_resultados(ped["pedido"], "ejecucion", r2)
+                    st.rerun()
+
 
 # ---------- 4. Pedido ----------
 st.divider()
@@ -289,12 +366,42 @@ else:
         st.error("**El pedido no pasa los controles:**\n\n- " + "\n- ".join(errores))
     else:
         st.success("El pedido pasa los controles de la app. Falta que IOL lo valide.")
-        if st.button("Generar el pedido para el agente", type="primary"):
+        hay_cli = agente_cli.binario() is not None
+        b1, b2 = st.columns(2)
+        enviar = b1.button("🤖 Enviar al agente", type="primary", disabled=not hay_cli, width="stretch",
+                           help="Claude Code valida el pedido con el MCP de IOL. No ejecuta nada hasta que confirmes.")
+        generar = b2.button("Generar el prompt para copiar", width="stretch",
+                            help="Para usar el pedido en otra sesión de Claude, a mano.")
+        if not hay_cli:
+            st.info("**No encontré Claude Code en esta compu**, así que el envío automático está apagado. Podés usar el "
+                    "prompt para copiar, o instalar Claude Code y conectarle el MCP de IOL (ver *Cómo conectar el "
+                    "agente*, más abajo).")
+        if enviar or generar:
             momento = ahora()
-            st.session_state.ultimo_pedido = armar_pedido(pedido, lim, autonomo, momento, saldo)
-            registro.anotar("pedido", {"pedido": st.session_state.ultimo_pedido["pedido"],
-                                       "modo": st.session_state.ultimo_pedido["modo"],
-                                       "ordenes": st.session_state.ultimo_pedido["ordenes"]}, momento)
+            nuevo = armar_pedido(pedido, lim, autonomo, momento, saldo)
+            registro.anotar("pedido", {"pedido": nuevo["pedido"], "modo": nuevo["modo"], "ordenes": nuevo["ordenes"]},
+                            momento)
+            st.session_state.pop("ultimo_pedido", None)
+            st.session_state.pop("validacion", None)
+            if generar:
+                st.session_state.ultimo_pedido = nuevo
+            else:
+                try:
+                    with st.spinner("El agente está validando el pedido con el MCP de IOL (puede tardar un minuto)…"):
+                        resp = agente_cli.validar(nuevo, cwd=RAIZ)
+                    st.session_state.validacion = {"pedido": nuevo, "resp": resp}
+                    anotar_resultados(nuevo["pedido"], "validacion", resp)
+                    if nuevo["modo"] == "autonomo":
+                        ejecutar_autonomo(nuevo, resp)
+                except agente_cli.AgenteNoDisponible as e:
+                    st.session_state.ultimo_pedido = nuevo
+                    st.session_state.aviso_op = ("error", f"**No pude hablar con el agente:** {e} Te dejé el prompt "
+                                                 "para copiar en una sesión de Claude.")
+                st.rerun()
+
+    val = st.session_state.get("validacion")
+    if val and {o["id"] for o in val["pedido"]["ordenes"]} == {o.id for o in pedido}:
+        mostrar_validacion(val)
 
     ped = st.session_state.get("ultimo_pedido")
     if ped and {o["id"] for o in ped["ordenes"]} == {o.id for o in pedido}:
@@ -307,11 +414,29 @@ else:
         d2.download_button("Bajar solo el pedido (.json)", json.dumps(ped, ensure_ascii=False, indent=2),
                           f"{ped['pedido']}.json", "application/json")
 
+with st.expander("Cómo conectar el agente (Claude Code + MCP de IOL)"):
+    st.markdown(
+        "El botón **Enviar al agente** ejecuta **Claude Code** en esta compu, sin ventana (`claude -p`). Claude Code "
+        "tiene que tener el MCP de IOL agregado y con la sesión de IOL iniciada:\n\n"
+        "1. Instalá Claude Code y entrá con tu cuenta: `claude`.\n"
+        f"2. Agregá el MCP para todos tus proyectos: `claude mcp add --transport http --scope user {agente_cli.SERVIDOR} "
+        "https://mcp.invertironline.com`\n"
+        "3. Abrí `claude`, escribí `/mcp`, elegí el MCP y entrá a IOL.\n"
+        "4. Volvé acá y tocá **Comprobar conexión**.\n\n"
+        "Cada llamada corre **sin herramientas propias** (no lee archivos, no usa la terminal ni la web) y solo puede "
+        "usar las herramientas del MCP que necesita ese paso. Detalle en `docs/modulos/operaciones.md`.")
+    if st.button("Comprobar conexión"):
+        with st.spinner("Consultando Claude Code…"):
+            st.session_state.estado_mcp = agente_cli.comprobar_mcp()
+    if "estado_mcp" in st.session_state:
+        ok, texto = st.session_state.estado_mcp
+        (st.success if ok else st.warning)(texto)
+
 # ---------- 5. Resultado y registro ----------
 st.divider()
 st.subheader("Resultado del agente y registro")
-st.markdown("Cuando Claude termine, te devuelve un bloque JSON con el estado de cada orden. Pegalo acá para que "
-            "quede en el registro (`datos/operaciones/registro.jsonl`, fuera de git).")
+st.markdown("Con **Enviar al agente**, cada resultado se guarda solo. Si usaste el prompt a mano, pegá acá el bloque "
+            "JSON que te devolvió Claude. Todo queda en `datos/operaciones/registro.jsonl` (fuera de git).")
 with st.form("resultado"):
     texto = st.text_area("Resultado del agente", height=120,
                          placeholder='{"pedido": "ped-...", "resultados": [{"id": "op-...", "estado": "validada", '
@@ -337,7 +462,7 @@ for ev in reversed(registro.leer()):
                           + o.get("activo", "")})
     elif ev.get("evento") == "resultado":
         for r in ev.get("resultados", []):
-            filas.append({"Momento": ev["momento"], "Pedido": ev.get("pedido"), "Evento": "resultado",
+            filas.append({"Momento": ev["momento"], "Pedido": ev.get("pedido"), "Evento": "resultado" + (f" ({ev['paso']})" if ev.get("paso") else ""),
                           "Orden": r.get("id"), "Estado": r.get("estado"), "Detalle": r.get("mensaje", "")})
 if filas:
     st.dataframe(pd.DataFrame(filas), hide_index=True, width="stretch")
@@ -346,8 +471,10 @@ else:
 
 with st.expander("Cómo se hace llegar la orden al agente, y por qué así"):
     st.markdown(
-        "- **El MCP lo usa Claude, no la app.** Por eso la app no ejecuta: arma un pedido en JSON y un prompt con "
-        "reglas. Así no hace falta guardar usuario y contraseña de IOL en la app.\n"
+        "- **El MCP lo usa Claude, no la app.** La app arma un pedido en JSON y se lo pasa a Claude Code en esta "
+        "compu (`claude -p`). Así no hace falta guardar usuario y contraseña de IOL en la app.\n"
+        "- **Cada llamada tiene lo mínimo.** Sin herramientas propias (ni terminal, ni archivos, ni web) y solo con "
+        "las herramientas del MCP de ese paso: validar no puede ejecutar, y ejecutar solo tiene las de una orden.\n"
         "- **Cada orden trae la llamada exacta** (`validar_con`): herramienta y argumentos. Claude no tiene que "
         "interpretar texto libre, solo copiar esos argumentos.\n"
         "- **Primero valida, después ejecuta.** `validate_order`, `validate_caucion`, `validate_fci_subscription` y "

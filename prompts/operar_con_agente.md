@@ -1,5 +1,8 @@
 # Prompt para operar con el agente
 
+> Si la compu tiene Claude Code con el MCP de IOL, no hace falta este prompt: usá **Enviar al agente** en la
+> página (ver [docs/modulos/operaciones.md](../docs/modulos/operaciones.md)). Este prompt es el plan B.
+
 La página **Operar con el agente** arma este prompt completo, con el pedido en JSON adentro. Copialo desde la
 página (o bajalo como `.md`) y pegalo en una **sesión nueva de Claude** que tenga el MCP de IOL.
 

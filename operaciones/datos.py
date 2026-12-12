@@ -7,14 +7,18 @@ from pathlib import Path
 from notificaciones.alertas import Fuentes
 from notificaciones.datos import ultimo
 
+from cartera.real import cargar as cargar_real
 from liquidez.gestor import TIPOS_FCI_PERMITIDOS
 
 from .ordenes import Permitidos
 
 
-def cargar_permitidos(datos: Path, fuentes: Fuentes) -> tuple[Permitidos, float, bool, list[str]]:
+def cargar_permitidos(datos: Path, fuentes: Fuentes, modo: str = "real") -> tuple[Permitidos, float, bool, list[str]]:
     """Devuelve (permitidos, saldo en pesos T0, cartera de ejemplo, avisos).
 
+    La lista de permitidos son los activos que se analizan (la lista del radar) más lo que haya en la cartera real.
+    Las cantidades salen de la cartera elegida: con la **real** (por defecto) son las de `get_portfolio`, así que
+    no se puede vender lo que la cuenta no tiene; con la de **ejemplo**, las inventadas del snapshot del radar.
     Del snapshot del radar solo toma la cartera (ticker, tipo, cantidad, precio); nunca las noticias.
     """
     avisos: list[str] = []
@@ -32,6 +36,22 @@ def cargar_permitidos(datos: Path, fuentes: Fuentes) -> tuple[Permitidos, float,
             avisos.append(f"No pude leer la cartera ({e!r}).")
     else:
         avisos.append("No hay snapshot de la cartera: no se pueden armar compras ni ventas.")
+    if modo == "real":
+        ejemplo = False
+        try:
+            real = cargar_real(datos)
+        except ValueError as e:
+            real = None
+            avisos.append(f"Cartera real: {e}.")
+        if real is None:
+            avisos.append("No hay snapshot de la cartera real (get_portfolio): se toma como vacía, sin ventas posibles.")
+        for t, info in perm.tickers.items():
+            info["cantidad"] = 0.0
+        for t, pos in (real.posiciones.items() if real else []):
+            info = perm.tickers.setdefault(t, {"tipo": "", "descripcion": "", "precio": None})
+            info["cantidad"] = pos["cantidad"]
+            if not info.get("precio") and pos["valuacion"]:
+                info["precio"] = pos["valuacion"] / pos["cantidad"]
     liq = ultimo(datos)
     if liq:
         try:

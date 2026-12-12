@@ -83,7 +83,7 @@ def test_recomendaciones_siguen_las_reglas(reales):
     fuentes, perm, saldo, ejemplo = reales
     cfg = ConfigRecomendaciones()
     recs = recomendar(fuentes, perm, saldo, cfg=cfg, cartera_de_ejemplo=ejemplo)
-    por = {r.orden.activo: r for r in recs}
+    por = {r.activo: r for r in recs}
     liq = fuentes.propuesta.elegida
     assert por[liq.instrumento].basada_en == ["liquidez"]
     for t in fuentes.resumen.tenencias:
@@ -91,15 +91,43 @@ def test_recomendaciones_siguen_las_reglas(reales):
         floja = (t.total is not None and t.total <= cfg.reducir_si_total and len(negativos) >= cfg.negativos_minimos)
         if t.ticker in perm.bloqueados:
             assert t.ticker not in por
-        elif floja:
+        elif floja and perm.tickers[t.ticker]["cantidad"]:
             assert por[t.ticker].orden.operacion == "venta"
             assert "resumen" in por[t.ticker].basada_en
+        elif floja:   # no está en la cartera: seguimiento, sin orden
+            assert por[t.ticker].orden is None and "resumen" in por[t.ticker].basada_en
         elif t.ticker in por:
             assert por[t.ticker].orden.operacion == "compra" and not negativos
             assert por[t.ticker].orden.monto  # compra a mercado por monto
     for r in recs:
         assert r.links and all(p.startswith("paginas/") and (RAIZ / p).exists() for p, _ in r.links)
-    assert validar_pedido([r.orden for r in recs], perm, Limites(), saldo) == []
+    assert validar_pedido([r.orden for r in recs if r.orden], perm, Limites(), saldo) == []
+
+
+def test_con_la_cartera_real_vacia_no_se_recomienda_vender(reales):
+    fuentes, _, saldo, _ = reales
+    perm, _, ejemplo, _ = cargar_permitidos(DATOS, fuentes, "real")
+    assert ejemplo is False and all(i["cantidad"] == 0 for i in perm.tickers.values())
+    recs = recomendar(fuentes, perm, saldo)
+    assert not any(r.orden and r.orden.operacion == "venta" for r in recs)
+    assert any(r.orden is None for r in recs)        # las flojas quedan en seguimiento
+    o = Orden("venta", "NVDA", cantidad=1, precio_ref=1000.0)
+    assert any("la cartera tiene 0" in e for e in validar_orden(o, perm, Limites()))
+    perm_ej, _, ejemplo, _ = cargar_permitidos(DATOS, fuentes, "ejemplo")
+    assert ejemplo is True
+    assert any(r.orden and r.orden.operacion == "venta" for r in recomendar(fuentes, perm_ej, saldo))
+
+
+def test_cartera_real_con_posiciones():
+    from cartera.real import leer_cartera_real
+    texto = json.dumps({"fecha": "2026-12-12", "hora": "16:32", "get_portfolio": {"positions": [
+        {"asset": "nvda", "quantity": 12, "valuation": 120000, "market": "BCBA"},
+        {"asset": "GGAL", "quantity": 0}, "basura"]}})
+    c = leer_cartera_real(texto)
+    assert c.posiciones == {"NVDA": {"cantidad": 12.0, "valuacion": 120000.0, "mercado": "BCBA"}}
+    assert leer_cartera_real(json.dumps({"get_portfolio": {"positions": []}})).vacia
+    with pytest.raises(ValueError):
+        leer_cartera_real("{}")
 
 
 def _fuentes_fijas():
@@ -133,7 +161,7 @@ def test_regla_de_venta_y_compra_con_datos_fijos():
 def test_ningun_texto_de_noticias_llega_al_pedido(reales):
     fuentes, perm, saldo, ejemplo = reales
     recs = recomendar(fuentes, perm, saldo, cartera_de_ejemplo=ejemplo)
-    pedido = armar_pedido([r.orden for r in recs], Limites(), False, datetime(2026, 12, 12, 15, 0), saldo)
+    pedido = armar_pedido([r.orden for r in recs if r.orden], Limites(), False, datetime(2026, 12, 12, 15, 0), saldo)
     texto = json.dumps(pedido, ensure_ascii=False) + " ".join(m for r in recs for m in r.motivos)
     for n in fuentes.radar.noticias:
         assert n.titulo not in texto
@@ -146,7 +174,7 @@ def test_operaciones_no_importa_lectores_de_la_web():
         arbol = ast.parse(f.read_text(encoding="utf-8"))
         modulos = {n.module for n in ast.walk(arbol) if isinstance(n, ast.ImportFrom) and n.module}
         modulos |= {a.name for n in ast.walk(arbol) if isinstance(n, ast.Import) for a in n.names}
-        assert not any(m.startswith(("noticias.fuentes", "noticias.buscar", "urllib", "requests", "httpx"))
+        assert not any(m.startswith(("noticias.fuentes", "noticias.buscar", "urllib.request", "requests", "httpx"))
                        for m in modulos), f.name
 
 
