@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from decimal import ROUND_DOWN, Decimal
 from dataclasses import asdict, dataclass, field
 
 # Qué operaciones acepta la sección y con qué herramientas del MCP se validan y se ejecutan.
@@ -58,6 +59,15 @@ class Orden:
     seccion: str = ""               # página en la que se basa (recomendaciones)
     precio_ref: float | None = None  # último precio conocido (snapshot), para estimar y controlar
 
+    def __post_init__(self) -> None:
+        self.normalizar()
+
+    def normalizar(self) -> "Orden":
+        """Montos con 2 decimales y cantidades enteras, antes de armar cualquier pedido."""
+        self.monto, self.precio_limite = centavos(self.monto), centavos(self.precio_limite)
+        self.cantidad = entero(self.cantidad)
+        return self
+
     @property
     def id(self) -> str:
         base = json.dumps(self.llamada_validacion()["argumentos"], sort_keys=True) + self.operacion
@@ -77,6 +87,7 @@ class Orden:
 
     def llamada_validacion(self) -> dict:
         """Herramienta del MCP y argumentos exactos con los que Claude valida la orden."""
+        self.normalizar()
         motivo = self.motivo if self.origen == "manual" and self.motivo else "unspecified"
         if self.operacion in ("compra", "venta"):
             args = {"asset": self.activo, "market": self.mercado, "side": "buy" if self.operacion == "compra" else "sell",
@@ -107,6 +118,18 @@ class Permitidos:
     tickers: dict[str, dict] = field(default_factory=dict)   # ticker -> {tipo, cantidad, precio, descripcion}
     fcis: set[str] = field(default_factory=set)               # solo money market operables
     bloqueados: dict[str, str] = field(default_factory=dict)  # ticker -> motivo (por ejemplo, precio dudoso)
+
+
+def centavos(x: float | None) -> float | None:
+    """Monto con 2 decimales, redondeado hacia abajo (IOL rechaza más decimales y así no se pasa del saldo)."""
+    if x is None:
+        return None
+    return float(Decimal(str(x)).quantize(Decimal("0.01"), rounding=ROUND_DOWN))
+
+
+def entero(x: float | None) -> float | int | None:
+    """Cantidad entera si lo es (15.0 -> 15); si no, se deja para que validar_orden la rechace."""
+    return int(x) if x is not None and float(x).is_integer() else x
 
 
 def limpiar(texto: str, largo: int = 200) -> str:

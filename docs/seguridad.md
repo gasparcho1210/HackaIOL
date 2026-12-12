@@ -123,15 +123,15 @@ así que tiene estas capas:
 | Capa | Qué hace |
 |---|---|
 | 1. La app no tiene acceso a IOL | No llama a la API de IOL ni guarda credenciales. Arma un JSON y se lo pasa a Claude Code (`claude -p`), que es el que tiene el MCP. Sin Claude Code, da un prompt para copiar. |
-| 1b. Mínimo privilegio en cada llamada | Claude Code corre sin herramientas propias (`--tools ""`: ni terminal, ni archivos, ni web) y solo con las herramientas del MCP de ese paso (`--allowedTools` + `--permission-mode dontAsk`). Validar no tiene `place_*`; ejecutar tiene solo las de **una** orden. Ninguna llamada tiene `accept_ddjj`. Un test lo controla. |
+| 1b. Mínimo privilegio en cada llamada | Claude Code corre sin herramientas propias (`--tools ""`: ni terminal, ni archivos, ni web) y solo con las herramientas del MCP de ese paso (`--allowedTools` + `--permission-mode dontAsk`). Validar no tiene `place_*`; ejecutar tiene solo las de **una** orden. Solo la llamada que sigue a la aceptación del usuario tiene `accept_ddjj` (ver capa 6). Un test lo controla. |
 | 2. Controles antes del agente | Lista de permitidos, tope por operación, reserva mínima, máximo de órdenes, desvío del precio límite, ventas hasta lo que hay en cartera y bloqueo de activos con precio dudoso. |
 | 3. Llamada exacta | Cada orden trae la herramienta y los argumentos (`validar_con`). El prompt le dice a Claude que no los cambie. |
 | 4. Validar primero | Claude valida con `validate_*` y solo ejecuta con el `validation_id` que devolvió IOL. |
 | 5. Confirmación por orden | Con **Enviar al agente**, la app solo valida; cada orden se ejecuta en otra llamada, después de tocar **Confirmar y ejecutar** en esa orden. Con el prompt a mano, Claude pregunta por cada orden y un "sí" vale solo para esa. Si IOL devuelve un link de confirmación, la confirma el usuario. |
-| 6. DDJJ | Claude nunca acepta una declaración jurada o un reglamento de FCI por su cuenta, ni en modo autónomo. |
+| 6. DDJJ | Claude nunca acepta una declaración jurada o un reglamento de FCI por su cuenta, ni en modo autónomo. Al validar solo puede leer el link (`get_ddjj`). `accept_ddjj` aparece solo en la llamada que sigue a que el usuario marque en la app que leyó y acepta el reglamento de esa orden, y queda en el registro. |
 | 7. Sin noticias | El agente que opera trabaja en una sesión nueva y solo con el JSON. Del radar le llegan números (puntaje, cantidad de notas), nunca texto de la web. Un test controla que ningún título ni link de noticia termine en el pedido. |
 | 8. Modo de acceso | El prompt empieza con `get_access_mode`. Con el MCP en solo lectura, Claude solo valida. Cambiar el modo lo decide el usuario. |
-| 8b. Respuesta controlada | La app solo acepta resultados de órdenes del pedido, con un estado conocido, y links `https` de `invertironline.com`. Tiempo máximo por llamada y sesión que no se guarda. |
+| 8b. Respuesta controlada | La app solo acepta resultados de órdenes del pedido, con un estado conocido, y links `https` de `invertironline.com` o `iolinversiones.com`. Tiempo máximo por llamada y sesión que no se guarda. |
 | 9. Registro | Cada pedido y su resultado quedan en `datos/operaciones/registro.jsonl` (fuera de git), sin `validation_id`, links ni datos de la cuenta. |
 
 ### Modo autónomo

@@ -92,6 +92,7 @@ def test_resultados_raros_se_descartan_y_los_que_faltan_quedan_rechazados(falso)
 @pytest.mark.parametrize("url, ok", [
     ("https://micuenta.invertironline.com/x", True),
     ("https://invertironline.com/x", True),
+    ("https://iolinversiones.com/mcp/documentacion/fci", True),
     ("http://invertironline.com/x", False),
     ("https://invertironline.com.falso.ru/x", False),
     ("javascript:alert(1)", False),
@@ -131,3 +132,36 @@ def test_sin_claude_code(monkeypatch):
 def test_comprobar_mcp(falso, salida, codigo, ok):
     falso(stdout=salida, returncode=codigo)
     assert ac.comprobar_mcp()[0] is ok
+
+
+FCI = Orden("fci_suscripcion", "ADRDOLA", monto=5_000_000)
+
+
+def test_validar_puede_leer_el_reglamento_pero_no_aceptarlo(falso):
+    # Prueba real del 12/12: IOL pidió aceptar el reglamento de ADRDOLA y el agente no tenía get_ddjj.
+    f = falso(resultado={"modo_mcp": "read_only", "resultados": [
+        {"id": FCI.id, "estado": "pendiente_confirmacion", "mensaje": "Hay que aceptar el reglamento.",
+         "link_reglamento": "https://iolinversiones.com/mcp/documentacion/fci"}]})
+    resp = ac.validar(pedido(FCI))
+    cmd, kw = f.llamadas[0]
+    permitidas = next(a for a in cmd if a.startswith("--allowedTools=")).split("=", 1)[1].split(",")
+    assert "mcp__iol__get_ddjj" in permitidas and "mcp__iol__accept_ddjj" not in permitidas
+    assert "NO llames a accept_ddjj" in kw["input"]
+    assert resp.resultados[0]["link_reglamento"] == "https://iolinversiones.com/mcp/documentacion/fci"
+
+
+def test_aceptar_ddjj_solo_si_el_usuario_lo_acepto(falso):
+    f = falso(resultado={"modo_mcp": "trading", "resultados": [{"id": FCI.id, "estado": "ejecutada"}]})
+    ac.ejecutar(a_dict(FCI), "ped-1")
+    ac.ejecutar(a_dict(FCI), "ped-1", ddjj_aceptada=True)
+    sin, con = ([a for a in c if a.startswith("--allowedTools=")][0] for c, _ in f.llamadas)
+    assert "accept_ddjj" not in sin and "get_ddjj" not in sin
+    assert "mcp__iol__accept_ddjj" in con and con.endswith("mcp__iol__subscribe_fci")
+    assert "ACEPTÓ el reglamento" in f.llamadas[1][1]["input"] and '"side": "buy"' in f.llamadas[1][1]["input"]
+    assert "No aceptes DDJJ" in f.llamadas[0][1]["input"]
+
+
+def test_links_de_reglamento_raros_se_descartan(falso):
+    falso(resultado={"resultados": [{"id": FCI.id, "estado": "pendiente_confirmacion",
+                                     "link_reglamento": "https://iolinversiones.com.falso.ru/fci"}]})
+    assert "link_reglamento" not in ac.validar(pedido(FCI)).resultados[0]

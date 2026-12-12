@@ -47,6 +47,7 @@ def describir(o: Orden) -> str:
 
 
 def agregar(o: Orden) -> None:
+    o.normalizar()
     if any(x.id == o.id for x in st.session_state.pedido):
         st.session_state.aviso_op = ("warning", f"{o.id} ya está en el pedido.")
     else:
@@ -106,11 +107,17 @@ st.info("**Estado del MCP:** la cuenta conectada es el **simulador de IOL** y el
         "hay que cambiar el modo de acceso del MCP a operación (lo hacés vos, en IOL o pidiéndoselo a Claude).")
 for a in avisos_datos + avisos_perm:
     st.warning(a)
+# Lugar fijo para el aviso: así el layout no cambia cuando aparece y las pestañas no vuelven solas a la primera.
+aviso_slot = st.empty()
 if "aviso_op" in st.session_state:
     tipo, texto = st.session_state.pop("aviso_op")
-    getattr(st, tipo)(texto)
+    getattr(aviso_slot, tipo)(texto)
 
-tab_manual, tab_rec, tab_auto = st.tabs(["1. Pedir una operación", "2. Recomendaciones", "3. Que el agente opere solo"])
+PESTANAS = ["1. Pedir una operación", "2. Recomendaciones", "3. Que el agente opere solo"]
+try:   # Streamlit nuevo: la pestaña elegida queda guardada y no vuelve sola a la primera.
+    tab_manual, tab_rec, tab_auto = st.tabs(PESTANAS, key="op_pestana")
+except TypeError:   # Streamlit sin `key` en st.tabs: alcanza con el layout estable de arriba.
+    tab_manual, tab_rec, tab_auto = st.tabs(PESTANAS)
 
 # ---------- 1. Orden manual ----------
 with tab_manual:
@@ -150,7 +157,7 @@ with tab_manual:
         o.motivo = limpiar(st.text_input("¿Por qué? (opcional, tus palabras)", max_chars=140,
                                          help="Va como 'rationale' al MCP. Sin nombres ni números de cuenta."), 140)
         if st.form_submit_button("Agregar al pedido", type="primary"):
-            errores = validar_orden(o, perm, lim)
+            errores = validar_orden(o.normalizar(), perm, lim)
             if errores:
                 st.error("No se puede agregar:\n\n- " + "\n- ".join(errores))
             else:
@@ -305,6 +312,26 @@ def mostrar_validacion(val: dict) -> None:
                 c1.caption(f"Costo estimado según IOL: {r['costo_estimado']}")
             if r.get("link_confirmacion"):
                 c1.link_button("Confirmar en IOL", r["link_confirmacion"])
+            if r.get("link_reglamento") and r["estado"] == "pendiente_confirmacion":
+                # El agente nunca acepta un reglamento solo: lo lee el usuario y lo acepta acá, para esta orden.
+                c1.markdown("IOL pide **leer y aceptar el reglamento del fondo** (DDJJ) antes de operar.")
+                c1.link_button("📄 Leer el reglamento", r["link_reglamento"])
+                acepto = c1.checkbox("Leí el reglamento y lo acepto para esta orden",
+                                     key=f"ddjj_{ped['pedido']}_{r['id']}")
+                if lectura:
+                    c1.caption("Con el MCP en solo lectura, el agente no puede aceptarlo ni ejecutar la orden.")
+                if c2.button("Aceptar y ejecutar", key=f"ejd_{ped['pedido']}_{r['id']}", type="primary",
+                             disabled=lectura or not acepto, width="stretch"):
+                    registro.anotar("ddjj_aceptada", {"pedido": ped["pedido"], "orden": r["id"],
+                                                      "link": r["link_reglamento"]}, ahora())
+                    try:
+                        with st.spinner(f"Aceptando el reglamento y ejecutando {r['id']}…"):
+                            r2 = agente_cli.ejecutar(o, ped["pedido"], cwd=RAIZ, ddjj_aceptada=True)
+                    except agente_cli.AgenteNoDisponible as e:
+                        r2 = agente_cli.Respuesta([{"id": r["id"], "estado": "no_ejecutada", "mensaje": str(e)[:300]}])
+                    actualizar(val, r2)
+                    anotar_resultados(ped["pedido"], "ejecucion_con_ddjj", r2)
+                    st.rerun()
             if r["estado"] == "validada" and ped["modo"] != "autonomo":
                 if c2.button("Confirmar y ejecutar", key=f"ej_{ped['pedido']}_{r['id']}", type="primary",
                              disabled=lectura, width="stretch"):
@@ -460,6 +487,9 @@ for ev in reversed(registro.leer()):
             filas.append({"Momento": ev["momento"], "Pedido": ev.get("pedido"), "Evento": f"pedido ({ev.get('modo')})",
                           "Orden": o.get("id"), "Estado": "enviado al agente", "Detalle": o.get("operacion", "") + " "
                           + o.get("activo", "")})
+    elif ev.get("evento") == "ddjj_aceptada":
+        filas.append({"Momento": ev["momento"], "Pedido": ev.get("pedido"), "Evento": "reglamento aceptado",
+                      "Orden": ev.get("orden"), "Estado": "aceptado por el usuario", "Detalle": ev.get("link", "")})
     elif ev.get("evento") == "resultado":
         for r in ev.get("resultados", []):
             filas.append({"Momento": ev["momento"], "Pedido": ev.get("pedido"), "Evento": "resultado" + (f" ({ev['paso']})" if ev.get("paso") else ""),
