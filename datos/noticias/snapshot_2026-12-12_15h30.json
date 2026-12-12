@@ -1,0 +1,510 @@
+{
+  "fecha": "2026-12-12",
+  "hora": "15:30",
+  "nota": "Cartera de EJEMPLO (la cuenta de IOL no tiene posiciones): tickers y precios reales de IOL, cantidades inventadas. Lista blanca por niveles: los diarios generalistas ya no entran. Carril de contexto: las notas de nivel 1 y 2 salen de la búsqueda de las 14:26 (Google Noticias) refiltrada con la lista nueva; las de nivel 3 salen del RSS de Yahoo Finance por ticker, bajado a las 15:20. Carril de verdad dura: 8-K y 6-K de la SEC de los últimos 30 días, sin sentimiento. Claude clasificó leyendo el título y el resumen del RSS, no el artículo completo.",
+  "busqueda": {
+    "metodo": "RSS de Yahoo Finance por ticker + SEC (8-K / 6-K); niveles 1 y 2 de la búsqueda de las 14:26",
+    "leidas": 129,
+    "en_lista": 57,
+    "candidatas": 39,
+    "elegidas": 7,
+    "detalle": "El embudo es solo de Yahoo Finance: de 129 notas, 72 eran de sitios fuera de la lista (Motley Fool, 24/7 Wall St, TIKR, MarketBeat) y 18 tenían más de 30 días."
+  },
+  "cartera": [
+    {
+      "ticker": "GGAL",
+      "descripcion": "Grupo Financiero Galicia",
+      "tipo": "accion",
+      "mercado": "BCBA",
+      "cantidad": 300,
+      "precio": 4930.82
+    },
+    {
+      "ticker": "YPFD",
+      "descripcion": "YPF",
+      "tipo": "accion",
+      "mercado": "BCBA",
+      "cantidad": 250,
+      "precio": 5799.86
+    },
+    {
+      "ticker": "PAMP",
+      "descripcion": "Pampa Energía",
+      "tipo": "accion",
+      "mercado": "BCBA",
+      "cantidad": 200,
+      "precio": 4447.43
+    },
+    {
+      "ticker": "AL30",
+      "descripcion": "Bonar 2030 (ley local)",
+      "tipo": "bono",
+      "mercado": "BCBA",
+      "cantidad": 2000,
+      "precio": 844.4629
+    },
+    {
+      "ticker": "MELI",
+      "descripcion": "MercadoLibre (CEDEAR)",
+      "tipo": "cedear",
+      "mercado": "BCBA",
+      "cantidad": 60,
+      "precio": 21248.32
+    },
+    {
+      "ticker": "AAPL",
+      "descripcion": "Apple (CEDEAR)",
+      "tipo": "cedear",
+      "mercado": "BCBA",
+      "cantidad": 40,
+      "precio": 29600.46
+    },
+    {
+      "ticker": "NVDA",
+      "descripcion": "Nvidia (CEDEAR)",
+      "tipo": "cedear",
+      "mercado": "BCBA",
+      "cantidad": 120,
+      "precio": 9468.45
+    },
+    {
+      "ticker": "KO",
+      "descripcion": "Coca-Cola (CEDEAR)",
+      "tipo": "cedear",
+      "mercado": "BCBA",
+      "cantidad": 25,
+      "precio": 32637.9
+    }
+  ],
+  "get_next_corporate_events": {
+    "GGAL": {
+      "next_ex_date": null,
+      "next_payment_date": null
+    },
+    "YPFD": {
+      "next_ex_date": null,
+      "next_payment_date": null
+    },
+    "PAMP": {
+      "next_ex_date": null,
+      "next_payment_date": null
+    },
+    "AL30": {
+      "next_ex_date": null,
+      "next_payment_date": null
+    },
+    "MELI": {
+      "next_ex_date": null,
+      "next_payment_date": null
+    },
+    "AAPL": {
+      "next_ex_date": null,
+      "next_payment_date": null
+    },
+    "NVDA": {
+      "next_ex_date": null,
+      "next_payment_date": null
+    },
+    "KO": {
+      "next_ex_date": null,
+      "next_payment_date": null
+    }
+  },
+  "eventos_web": [
+    {
+      "ticker": "KO",
+      "tipo": "dividendo",
+      "fecha": "2026-12-15",
+      "detalle": "Pago del dividendo trimestral de USD 0,53 por acción (registro 01/12). El MCP no lo tiene cargado.",
+      "fuente": "Coca-Cola (comunicado oficial)",
+      "url": "https://investors.coca-colacompany.com/news-events/press-releases/detail/1174"
+    }
+  ],
+  "hechos": [
+    {
+      "ticker": "GGAL",
+      "fecha": "2026-12-04",
+      "tipo": "6-K",
+      "titulo": "6-K: informe de emisor extranjero (el detalle está en el documento adjunto)",
+      "url": "https://www.sec.gov/Archives/edgar/data/1114700/000111470026000091/0001114700-26-000091-index.htm",
+      "fuente": "SEC EDGAR"
+    },
+    {
+      "ticker": "GGAL",
+      "fecha": "2026-11-24",
+      "tipo": "6-K",
+      "titulo": "6-K: informe de emisor extranjero (el detalle está en el documento adjunto)",
+      "url": "https://www.sec.gov/Archives/edgar/data/1114700/000111470026000087/0001114700-26-000087-index.htm",
+      "fuente": "SEC EDGAR"
+    },
+    {
+      "ticker": "GGAL",
+      "fecha": "2026-11-16",
+      "tipo": "6-K",
+      "titulo": "6-K: informe de emisor extranjero (el detalle está en el documento adjunto)",
+      "url": "https://www.sec.gov/Archives/edgar/data/1114700/000111470026000085/0001114700-26-000085-index.htm",
+      "fuente": "SEC EDGAR"
+    },
+    {
+      "ticker": "YPFD",
+      "fecha": "2026-11-30",
+      "tipo": "6-K",
+      "titulo": "6-K: informe de emisor extranjero (el detalle está en el documento adjunto)",
+      "url": "https://www.sec.gov/Archives/edgar/data/904851/000155485526002449/0001554855-26-002449-index.htm",
+      "fuente": "SEC EDGAR"
+    },
+    {
+      "ticker": "NVDA",
+      "fecha": "2026-12-09",
+      "tipo": "8-K",
+      "titulo": "8-K: Item 5.02: Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000100/0001045810-26-000100-index.htm",
+      "fuente": "SEC EDGAR"
+    },
+    {
+      "ticker": "NVDA",
+      "fecha": "2026-11-23",
+      "tipo": "8-K",
+      "titulo": "8-K: Item 5.02: Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers | Item 9.01: Financial Statements and Exhibits",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000090/0001045810-26-000090-index.htm",
+      "fuente": "SEC EDGAR"
+    },
+    {
+      "ticker": "NVDA",
+      "fecha": "2026-11-17",
+      "tipo": "8-K",
+      "titulo": "8-K: Item 2.02: Results of Operations and Financial Condition | Item 9.01: Financial Statements and Exhibits",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/0001045810-26-000088-index.htm",
+      "fuente": "SEC EDGAR"
+    },
+    {
+      "ticker": "NVDA",
+      "fecha": "2026-11-12",
+      "tipo": "8-K",
+      "titulo": "8-K: Item 5.02: Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers | Item 9.01: Financial Statements and Exhibits",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000082/0001045810-26-000082-index.htm",
+      "fuente": "SEC EDGAR"
+    },
+    {
+      "ticker": "KO",
+      "fecha": "2026-11-23",
+      "tipo": "8-K",
+      "titulo": "8-K: Item 5.02: Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers | Item 9.01: Financial Statements and Exhibits",
+      "url": "https://www.sec.gov/Archives/edgar/data/21344/000155278126000567/0001552781-26-000567-index.htm",
+      "fuente": "SEC EDGAR"
+    }
+  ],
+  "noticias": [
+    {
+      "tickers": [
+        "NVDA"
+      ],
+      "fecha": "2026-12-12",
+      "fuente": "Bloomberg",
+      "dominio": "bloomberg.com",
+      "oficial": false,
+      "titulo": "Huang Is Turning Nvidia Into World’s Gatekeeper of AI Computing",
+      "resumen": "Análisis: Nvidia gana control sobre el acceso al cómputo de IA. Clasificado por el título.",
+      "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxOUUVfS2p5a2gxS3BfNjFlUFlNVVY0RUdfVEZqR1dFT1lSWS1YNDdPMXNNazJ6MkpHeHdwd0VLYlV1T2NVQzluLTRWUlQzdGQtcGl2OWJuQzlsMU5pLU1SWV9UOHh5WlFFdDg3XzlGNGlCek5zM3JjYnVQVGoybFhWVGRWTXIxcVJjQnVrUDdpMU5pbmJIaHhGbmJ3RDM5dEN2a3dWYmRjVXlFRUR1R2lYQ1NNa00?oc=5",
+      "impacto": "positivo",
+      "intensidad": 1,
+      "otras_fuentes": [],
+      "nivel": 2
+    },
+    {
+      "tickers": [
+        "AAPL"
+      ],
+      "fecha": "2026-12-12",
+      "fuente": "Yahoo Finance",
+      "dominio": "finance.yahoo.com",
+      "nivel": 3,
+      "oficial": false,
+      "titulo": "Apple (AAPL) Deepens Its Ireland Footprint",
+      "resumen": "Apple amplía su presencia en Irlanda (inversión y empleo). Leí el título y el resumen del RSS.",
+      "url": "https://finance.yahoo.com/technology/articles/apple-aapl-deepens-ireland-footprint-171702889.html",
+      "impacto": "neutro",
+      "intensidad": 1,
+      "otras_fuentes": []
+    },
+    {
+      "tickers": [
+        "PAMP"
+      ],
+      "fecha": "2026-12-10",
+      "fuente": "Yahoo Finance",
+      "dominio": "finance.yahoo.com",
+      "nivel": 3,
+      "oficial": false,
+      "titulo": "PAM Falls 28.7% in 3 Months. Can Shale Oil Growth Revive the Stock?",
+      "resumen": "La acción de Pampa (PAM) cayó 28,7% en 3 meses; la nota analiza si el shale oil puede revertirlo. Es un análisis de Zacks, no un hecho.",
+      "url": "https://finance.yahoo.com/energy/articles/pam-falls-28-7-3-164300976.html",
+      "impacto": "negativo",
+      "intensidad": 1,
+      "otras_fuentes": []
+    },
+    {
+      "tickers": [
+        "PAMP"
+      ],
+      "fecha": "2026-12-10",
+      "fuente": "Yahoo Finance",
+      "dominio": "finance.yahoo.com",
+      "nivel": 3,
+      "oficial": false,
+      "titulo": "Can PAM Sustain Its Power Margin Gains Under Argentina's New Rules?",
+      "resumen": "Análisis sobre si Pampa puede sostener los márgenes de generación eléctrica con las nuevas reglas del sector.",
+      "url": "https://finance.yahoo.com/energy/articles/pam-sustain-power-margin-gains-164800629.html",
+      "impacto": "neutro",
+      "intensidad": 1,
+      "otras_fuentes": []
+    },
+    {
+      "tickers": [
+        "KO"
+      ],
+      "fecha": "2026-12-09",
+      "fuente": "Coca-Cola (inversores)",
+      "dominio": "investors.coca-colacompany.com",
+      "oficial": true,
+      "titulo": "Howard G. Buffett to Rejoin Board of Directors of The Coca-Cola Company",
+      "resumen": "Howard G. Buffett vuelve al directorio de Coca-Cola. Comunicado oficial.",
+      "url": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxPUHdiaU54X1NsdWVNVjE1T0c4OUtWcldxbElaU2ZCZEFKWTByRG5RdFdLNUptT1k3U1gwZ1hXcmd0QkFqaDM3ZEwyU2ZBTVlwaGNhOGpfNldDdUdyOUlabzFicFVuQ2dnZ0xVa2d1WkJMUWV5Z0FOMmZlZjZKZ19RV3FKM2REWWtac21IakI1cE8tNW5FY3JKdUFMVVIxemluYTFISjREclo2YU9ZalppMVIyTzJZbVVKR0tzb3dNZjcyOHh1bEFxVGZtcWZHZ3VVMmZVSF92UF9xNUNJTVZGSnBR?oc=5",
+      "impacto": "neutro",
+      "intensidad": 1,
+      "otras_fuentes": [],
+      "nivel": 1
+    },
+    {
+      "tickers": [
+        "MELI"
+      ],
+      "fecha": "2026-12-09",
+      "fuente": "Yahoo Finance",
+      "dominio": "finance.yahoo.com",
+      "nivel": 3,
+      "oficial": false,
+      "titulo": "How Brazil Digital Tax Could Impact MercadoLibre Stock Investors",
+      "resumen": "Análisis de Zacks sobre cómo el impuesto digital de Brasil podría afectar a MercadoLibre. Es el mismo tema que la nota de Reuters del 08/12, contado desde otro ángulo.",
+      "url": "https://finance.yahoo.com/markets/stocks/articles/brazil-digital-tax-could-impact-161019085.html",
+      "impacto": "negativo",
+      "intensidad": 1,
+      "otras_fuentes": []
+    },
+    {
+      "tickers": [
+        "MELI"
+      ],
+      "fecha": "2026-12-08",
+      "fuente": "Reuters",
+      "dominio": "reuters.com",
+      "oficial": false,
+      "titulo": "MercadoLibre says Brazil digital tax bill could force review of 2027 investment, hiring plans",
+      "resumen": "MercadoLibre dice que un proyecto de impuesto digital en Brasil la puede obligar a revisar inversiones y contrataciones de 2027. Clasificado por el título.",
+      "url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxQWHVNREJGSV9VRllvQnRCQm5MT1FieE5ySE1uY0NwazNKVTVvR3kxQ2pBMkoxWXZwaUlhR0tNR2lnMEY1QXBzQWxlUFlROFMwanlGbndKd0Rib3BCclRDcllQVlFsdG9hWlJKNHZsdjllUFhoa003RXhDQ0E2NjBmTTY3MW03aWFpeE1hN1dmcmJiUVFweU9XWTRKTHpSSWdyNTVXN25rREJjRTIxVG9JZFZCUmFiVS1fSmRXOTNKbl9qNUJLWXVPa2Zn?oc=5",
+      "impacto": "negativo",
+      "intensidad": 2,
+      "otras_fuentes": [],
+      "nivel": 2
+    },
+    {
+      "tickers": [
+        "MELI"
+      ],
+      "fecha": "2026-12-08",
+      "fuente": "Yahoo Finance",
+      "dominio": "finance.yahoo.com",
+      "nivel": 3,
+      "oficial": false,
+      "titulo": "MercadoLibre's AI Ad Tools Aim to Unlock Higher Seller Spending",
+      "resumen": "MercadoLibre lanza herramientas de publicidad con IA para que los vendedores gasten más en anuncios.",
+      "url": "https://finance.yahoo.com/technology/ai/articles/mercadolibres-ai-ad-tools-aim-154100311.html",
+      "impacto": "positivo",
+      "intensidad": 1,
+      "otras_fuentes": []
+    },
+    {
+      "tickers": [
+        "AAPL"
+      ],
+      "fecha": "2026-12-07",
+      "fuente": "Barron's",
+      "dominio": "barrons.com",
+      "oficial": false,
+      "titulo": "Apple Stock Is Expensive. Don’t Sell It.",
+      "resumen": "Opinión: la acción está cara, pero no conviene venderla. Clasificado por el título.",
+      "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5rVDl2NkpGNXZSQXZubWk0S1p3SnB2VzN6T0NEYXFTSEhuR0R6WEZCRV85YUxadTJhVzdUWmItRW8wZE10LTc5N1ZQdmx1V0xVOV9wc0JTUmJSZ2hndFpTNlhNTEhlY3NLdl9QM05aS0QzUXVob2ExNHRBT1lPdw?oc=5",
+      "impacto": "neutro",
+      "intensidad": 1,
+      "otras_fuentes": [],
+      "nivel": 2
+    },
+    {
+      "tickers": [
+        "KO"
+      ],
+      "fecha": "2026-12-04",
+      "fuente": "Reuters",
+      "dominio": "reuters.com",
+      "oficial": false,
+      "titulo": "Johnny Cash estate drops lawsuit against Coca-Cola over soundalike ad",
+      "resumen": "Los herederos de Johnny Cash retiraron la demanda contra Coca-Cola por un aviso. Clasificado por el título.",
+      "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxOQjJQbFZYVUlISnFVcl9ySDQ3TmhnN3JxNmdscVY3eTVIZTdHZ01PeVJSWXdobk12MlJpbXNEcUc3dXlJa0JNcGd6RzdUZVBEejhYZVZJMzBSWnAxS042aE01VzVaQnk0QTEydFphRnZ1eXpJMG9UUmpGRnBnX2R4Q1FsNG5LYVdJVHBKWW1yOUVTYldwakxmd1hvUllRSGNGdmREVUxDRl9XWjQtUVJTcXBnOUZhbG0zMmRxUVVhWXVMaG8?oc=5",
+      "impacto": "positivo",
+      "intensidad": 1,
+      "otras_fuentes": [],
+      "nivel": 2
+    },
+    {
+      "tickers": [
+        "PAMP"
+      ],
+      "fecha": "2026-12-04",
+      "fuente": "Bloomberg Línea",
+      "dominio": "bloomberglinea.com",
+      "oficial": false,
+      "titulo": "Pampa Energía encamina un acuerdo para construir una planta de fertilizantes por US$2.700 millones",
+      "resumen": "Pampa avanza con una planta de fertilizantes de unos USD 2.700 millones. Clasificado por el título.",
+      "url": "https://news.google.com/rss/articles/CBMi5wFBVV95cUxPSlZudlZtWl9jRE1ucF9MbFZDOW5EOFY5THN3dGJwU09URWM4X1NHMkd0UWlyUDBTMVhSUkdrM0QwTzdkMFhES2k3WFBBajNRRVlDQ29ONzZGS2NIMHVmMkZKT1d3bWNFSlZKeUk0c01fUDdLcm5jdnlIdXM2SWx0TmpWaUVWT3gtUElJZXRYa3BrVmZvNU9SNVRmdTVMOFVTTXFQaEY2eFFWSVhUZDZad2kwRVM1cVF4YUhELWxNcGZhV1RuX0xoVGpMdWtqOWY4RWtiaC1zVC1KSHhqZnoyREtDd1gxUWPSAfsBQVVfeXFMUEVac0JRM2dTTTFwN0x6X3pBeXBybXZjazJwTlJ0eTIyc0lVNHRVWEFQdktQOS02SEU1NTQ1TWhkOHpJeUxySnVtQkxTNTQybTI1THRQbzBZVzFGOF9xWkZEbkNfMzdOa2NUYmdyRkthRm9wZjA1eWs4VjNTX0prLV9NVFVtY3RGaXRMUkdITzgxeFFnSlAtRlNxdHhld01EY2RkTE5ONTlNUmN6OXJsdzY1RWo1VnhZck5zOEJ3RExhSkpfN3plREo0YmhYQkJNeG8tUnlnS1VDeEVPUG0wV1Bxbk16TFdPRGZnaldUbXBJMnBtMzZQa0pnR1U?oc=5",
+      "impacto": "positivo",
+      "intensidad": 1,
+      "otras_fuentes": [
+        "Infobae"
+      ],
+      "nivel": 2
+    },
+    {
+      "tickers": [
+        "YPFD"
+      ],
+      "fecha": "2026-12-03",
+      "fuente": "Bloomberg Línea",
+      "dominio": "bloomberglinea.com",
+      "oficial": false,
+      "titulo": "YPF cierra crédito internacional récord por US$1.700 millones",
+      "resumen": "YPF consiguió un préstamo de 12 bancos internacionales por USD 1.700 millones. Clasificado por el título.",
+      "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxOeHpnSHNYZlhhby1VVDIzUFUyWDlPM3p0ZVp2N1FxZmpwRTBuTjVLU1habWVqMGxTX2dkVUJRWklxT01DUTRyaDVZWFlDT2Rhamhqak9MU2lpSGhOc3RRSXZnSUlMcXlhZkxoWEpLU2tLcEd1WGxzSVNEeVp0U2NOWjJ0c1ZvNl9sMHI1ankzTU5PSEk1Nkc5WEMyWVBGN3p2cHBuTC1iOWxEdktGbWgyRThHVG5CZ9IBygFBVV95cUxOR2tPWVV2OFlMU1ExNzZKdG1EZ2xwOHJNa1NQQWwwNlVkTXAwdWxsTzVZUFo1bVI2cHVXWjNwUTV0T0RneUdJVDVHdF9nUV9fZHVhZWZkNl91cDd2c3lkQkgxdmptdVdMQ0FhMVBmekcweGxKTlZVQTl4OGQxOVJ1NXRZZkswOHdPQVpSNnVONjh6N0JxYk1FZ3FlRnRoWXNkWkd0LXk5N28wTkpyS2UyQlJXd3dXWnFGMl95SndzTmFpRGt5cmwxOVpB?oc=5",
+      "impacto": "positivo",
+      "intensidad": 1,
+      "otras_fuentes": [
+        "Ámbito",
+        "Infobae",
+        "La Nación",
+        "El Cronista"
+      ],
+      "nivel": 2
+    },
+    {
+      "tickers": [
+        "YPFD"
+      ],
+      "fecha": "2026-12-01",
+      "fuente": "Yahoo Finance",
+      "dominio": "finance.yahoo.com",
+      "nivel": 3,
+      "oficial": false,
+      "titulo": "YPF, Eni and XRG Greenlight Argentina's Landmark LNG Project",
+      "resumen": "YPF, Eni y XRG aprobaron el proyecto Argentina LNG. Es la versión de Yahoo Finance del acuerdo de casi USD 51.000 millones.",
+      "url": "https://finance.yahoo.com/energy/articles/ypf-eni-xrg-greenlight-argentinas-174800366.html",
+      "impacto": "positivo",
+      "intensidad": 2,
+      "otras_fuentes": []
+    },
+    {
+      "tickers": [
+        "KO"
+      ],
+      "fecha": "2026-11-27",
+      "fuente": "Coca-Cola (inversores)",
+      "dominio": "investors.coca-colacompany.com",
+      "oficial": true,
+      "titulo": "The Coca-Cola Company and Gutsche Family Investments Close on Sale of Controlling Interest in Coca-Cola Beverages Africa to Coca-Cola HBC AG",
+      "resumen": "Coca-Cola cerró la venta del control de Coca-Cola Beverages Africa a Coca-Cola HBC. Comunicado oficial.",
+      "url": "https://news.google.com/rss/articles/CBMivwJBVV95cUxNeW00V05ScFZPZXdHZXdpVmM4dHhlQlkxM3RELXNKNkNVX29XRHRKaTl0eHRsa1QtUnRkYVoxVXRjeUdsQ3plV2pyMG9HYnpLMlBqS3UxY29WR2NsZk40N0dXT3J6SmlJcElsN004djlfeXJTXzk3U3ZCMThmWUZjVFpVMHBLbEhDckxCb2R6Ri1qN3RhRHp3aG11V0diTFBmZFRSUzRtd1FSaEJwdFZmYnhLcWFZckFzbmVGaC1TTWJrT29MM0tuYV9HalZ6d2pQWEhMTkJMTlVjNzI5bl9YQ2p3MEhwZHVvakpsY05yQm1mWTlsYlNkVGJybHJSZzlGQ3RjOXdJRTVqcTRGMlVHMU1nMTdUelN3QkpxQThfSG1pTmFCRy1xNHROZDVMMC1Kb3FFZXZUdnRqdkF6NDdr?oc=5",
+      "impacto": "positivo",
+      "intensidad": 1,
+      "otras_fuentes": [],
+      "nivel": 1
+    },
+    {
+      "tickers": [
+        "GGAL"
+      ],
+      "fecha": "2026-11-26",
+      "fuente": "Yahoo Finance",
+      "dominio": "finance.yahoo.com",
+      "nivel": 3,
+      "oficial": false,
+      "titulo": "What Grupo Financiero Galicia Investors Missed Before The Fall",
+      "resumen": "Galicia mejoró en el tercer trimestre, pero quien la tuvo desde enero perdió 41,2% con dividendos. Análisis, no hecho.",
+      "url": "https://finance.yahoo.com/markets/stocks/articles/grupo-financiero-galicia-investors-missed-150915994.html",
+      "impacto": "negativo",
+      "intensidad": 1,
+      "otras_fuentes": []
+    },
+    {
+      "tickers": [
+        "NVDA"
+      ],
+      "fecha": "2026-11-25",
+      "fuente": "Reuters",
+      "dominio": "reuters.com",
+      "oficial": false,
+      "titulo": "Nvidia's Huang said he violated code of conduct, source says",
+      "resumen": "Según una fuente, Jensen Huang admitió haber violado el código de conducta de Nvidia. Clasificado por el título.",
+      "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxOREIyb09ET2cwa3ZHekpYQnpBWFo5YlBseEduVVpKTUJsM3UzWXhCVHk2SFlNempwczc3NFpjWWtsLTBuQzkwX01DSWowcUFhaVVxOVZrNEh1YXJLcHJwenRhc3VyQWVkSW1zRll3NXRKTWhlTnhwZ1Y3RXhaNl9wakY0OGNid0x4RkdjNThHSGZMdVVVYTgxV2xZZDR5NVZzNXk3RXczTU1RUThya1JrRFV5Wnp3a3V3bzVDaWljbnlWN20t?oc=5",
+      "impacto": "negativo",
+      "intensidad": 2,
+      "otras_fuentes": [],
+      "nivel": 2
+    },
+    {
+      "tickers": [
+        "KO"
+      ],
+      "fecha": "2026-11-23",
+      "fuente": "Coca-Cola (inversores)",
+      "dominio": "investors.coca-colacompany.com",
+      "oficial": true,
+      "titulo": "The Coca-Cola Company Names David Elkins as Incoming Chief Financial Officer",
+      "resumen": "Coca-Cola nombra a David Elkins como nuevo director financiero (CFO). Comunicado oficial.",
+      "url": "https://news.google.com/rss/articles/CBMi6gFBVV95cUxOMmxNY1JnMEFHQ2c2Q05KYzJTcXRJeS00RzhTRVRWdUtjUVVLRU43enlCUk5mVjM3R1hrUlV1dWdjUTJtdll2djB5V1dzTFFmZ25hMktEOTh2enhlaUJQUHZEN3RXTE9hOFg1Z3drR1o4RGpaU1Z4NGZXYXRxeG9mYTd1Slo2eVRlOXRpMTF3LWhCZXFiSzVta2RZamlRdFduV2dvdk1fb2ZFUFk3SHlkVi0td2dLYXh0c3RSaUlNZUtpSk43bEh3dnZhWWpFVGJhSWpxSUxEMGxOdGE2NmpKVzlSakx2eGgxMmc?oc=5",
+      "impacto": "neutro",
+      "intensidad": 1,
+      "otras_fuentes": [],
+      "nivel": 1
+    },
+    {
+      "tickers": [
+        "NVDA"
+      ],
+      "fecha": "2026-11-23",
+      "fuente": "NVIDIA (prensa)",
+      "dominio": "nvidianews.nvidia.com",
+      "oficial": true,
+      "titulo": "NVIDIA Board Reinstates Jensen Huang as President, CEO and Board Director",
+      "resumen": "El directorio de Nvidia repuso a Jensen Huang como presidente y CEO. Comunicado oficial.",
+      "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxPaG9iTHJ2RUFZRnYtZHQyX01EU3pnY1BaT09BSkxPWUR4bDV4cFNhanZOSzFoMU9adTcwTEJMMkZqajRLZnZ5X1dEcXVaTXVrQnZfLXYxa05OQ1ZacjVoek4yRlo5M2RsSmhQdllVOVNGQTFHa3ZtRnFOWnBENXVZMU9LVF9hbGcwYmhBRmV6MEJxekUzbmZ1SXphUVNJb010QjAwRE13TmJOM2M?oc=5",
+      "impacto": "positivo",
+      "intensidad": 1,
+      "otras_fuentes": [],
+      "nivel": 1
+    },
+    {
+      "tickers": [
+        "NVDA"
+      ],
+      "fecha": "2026-11-21",
+      "fuente": "Reuters",
+      "dominio": "reuters.com",
+      "oficial": false,
+      "titulo": "EXCLUSIVE: Nvidia's accounting is a focus of US SEC investigation, sources say",
+      "resumen": "Según fuentes, la SEC investiga la contabilidad de Nvidia. Clasificado por el título.",
+      "url": "https://news.google.com/rss/articles/CBMitgFBVV95cUxPMzlPdFVTT2cyVkhmMFVKNWZ1MnpNT0NLcURnblg4THMwUWNuYTRBLWUxU0ZSSUR5bk1zNnBmVlhIUjByNkN6TzVBNC1uaXQxM0dwY2FkMzZQdm00a0xyMXo3NFNpSUNPdERZWU82aGZLa0lNZHpMOXVnVDBVQW9lMmNrWEVRczVYS1Racm1NNlNERDBJeTFJRG1pZVRfTC1LTy1pNjhpVzRaeGRrY25kSzQ1aDNUUQ?oc=5",
+      "impacto": "negativo",
+      "intensidad": 3,
+      "otras_fuentes": [],
+      "nivel": 2
+    }
+  ]
+}

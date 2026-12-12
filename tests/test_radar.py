@@ -8,7 +8,8 @@ from noticias.radar import (ConfigRadar, armar_radar, clasificar_por_reglas, es_
                             leer_snapshot, pesos_cartera, senal_base, texto_seguro, url_segura)
 
 RAIZ = Path(__file__).parent.parent
-SNAP_TXT = (RAIZ / "datos" / "noticias" / "snapshot_2026-12-12_14h26.json").read_text(encoding="utf-8")
+SNAP_TXT = (RAIZ / "datos" / "noticias" / "snapshot_2026-12-12_15h30.json").read_text(encoding="utf-8")
+SNAP_1426_TXT = (RAIZ / "datos" / "noticias" / "snapshot_2026-12-12_14h26.json").read_text(encoding="utf-8")
 SNAP_VIEJO_TXT = (RAIZ / "datos" / "noticias" / "snapshot_2026-12-12_13h15.json").read_text(encoding="utf-8")
 
 
@@ -18,8 +19,9 @@ def _snap(noticias, cartera=None, **extra):
     return {"fecha": "2026-12-12", "cartera": cartera, "noticias": noticias, **extra}
 
 
-def _nota(ticker="AAA", impacto="negativo", intensidad=3, fecha="2026-12-12", titulo="Nota", resumen=""):
-    return {"tickers": [ticker], "fecha": fecha, "titulo": titulo, "resumen": resumen, "dominio": "infobae.com",
+def _nota(ticker="AAA", impacto="negativo", intensidad=3, fecha="2026-12-12", titulo="Nota", resumen="",
+          dominio="prnewswire.com"):
+    return {"tickers": [ticker], "fecha": fecha, "titulo": titulo, "resumen": resumen, "dominio": dominio,
             "impacto": impacto, "intensidad": intensidad}
 
 
@@ -142,15 +144,26 @@ def test_el_radar_no_conoce_herramientas_de_operacion():
 # ---------- Snapshot real ----------
 
 def test_snapshot_de_ejemplo():
-    """Snapshot con noticias buscadas por RSS y filtradas por la lista blanca."""
+    """Snapshot con la lista blanca por niveles y los dos carriles."""
     r = armar_radar(leer_snapshot(SNAP_TXT))
     assert len(r.activos) == 8
     assert sum(a.peso for a in r.activos) == pytest.approx(1)
     assert all(n.en_lista_blanca and n.cuenta for n in r.noticias)
+    assert {n.nivel for n in r.noticias} == {1, 2, 3}
+    assert all(n.oficial == (n.nivel == 1) for n in r.noticias)
     assert r.activos[0].ticker == "MELI" and r.activos[0].alerta
     assert r.activos[-1].ticker == "YPFD"
     assert [e.ticker for e in r.agenda] == ["KO"]
+    assert {h.tipo for h in r.hechos} == {"8-K", "6-K"} and r.hechos[0].fecha >= r.hechos[-1].fecha
+    assert not any(n.dominio == "sec.gov" for n in r.noticias)   # la SEC va por el carril de verdad dura
     assert not r.avisos
+
+
+def test_snapshot_de_las_14h26_pierde_los_diarios_generalistas():
+    r = armar_radar(leer_snapshot(SNAP_1426_TXT))
+    fuera = {n.dominio for n in r.noticias if not n.en_lista_blanca}
+    assert fuera == {"ambito.com", "infobae.com", "cronista.com", "forbesargentina.com", "marketwatch.com"}
+    assert not any(n.cuenta for n in r.noticias if not n.en_lista_blanca)
 
 
 def test_fuentes_fuera_de_lista_no_cuentan_salvo_que_se_pida():
@@ -158,7 +171,7 @@ def test_fuentes_fuera_de_lista_no_cuentan_salvo_que_se_pida():
     snap = leer_snapshot(SNAP_VIEJO_TXT)
     r = armar_radar(snap)
     fuera = [n for n in r.noticias if not n.en_lista_blanca]
-    assert {n.dominio for n in fuera} == {"heygotrade.com", "journalarta.com"}
+    assert {"heygotrade.com", "journalarta.com"} <= {n.dominio for n in fuera}
     assert not any(n.cuenta for n in fuera)
     assert any("fuera de la lista blanca" in a for a in r.avisos)
     nvda = next(a for a in r.activos if a.ticker == "NVDA")
@@ -166,15 +179,63 @@ def test_fuentes_fuera_de_lista_no_cuentan_salvo_que_se_pida():
 
     r2 = armar_radar(snap, ConfigRadar(solo_lista_blanca=False))
     nvda2 = next(a for a in r2.activos if a.ticker == "NVDA")
-    assert nvda2.n_noticias == 2 and nvda2.alerta
+    assert nvda2.n_noticias == 2 and all(n.peso_nivel == 0.5 for n in r2.noticias if not n.en_lista_blanca)
 
 
 def test_dominio_explicito_gana_al_del_link():
     """Los links de Google Noticias son news.google.com: el radar usa el campo 'dominio' del medio."""
     nota = _nota()
     nota["url"] = "https://news.google.com/rss/articles/X"
+    nota["dominio"] = "reuters.com"
     r = armar_radar(_snap([nota]))
-    assert r.noticias[0].dominio == "infobae.com" and r.noticias[0].cuenta
+    assert r.noticias[0].dominio == "reuters.com" and r.noticias[0].cuenta and r.noticias[0].nivel == 2
+
+
+# ---------- Niveles ----------
+
+def test_peso_por_nivel():
+    """s_i' = s_i * f_i * w_nivel: la misma noticia pesa 1 en la SEC, 0,8 en Reuters y 0,5 en Yahoo Finance."""
+    for dominio, nivel, peso in [("sec.gov", 1, 1.0), ("reuters.com", 2, 0.8), ("finance.yahoo.com", 3, 0.5)]:
+        r = armar_radar(_snap([_nota(dominio=dominio)]))
+        n = r.noticias[0]
+        assert (n.nivel, n.peso_nivel, n.oficial) == (nivel, peso, nivel == 1)
+        assert n.senal == pytest.approx(-peso) and r.activos[0].puntaje == pytest.approx(-peso)
+
+
+def test_elegir_niveles_que_cuentan():
+    notas = [_nota(dominio="sec.gov"), _nota(dominio="finance.yahoo.com")]
+    r = armar_radar(_snap(notas), ConfigRadar(niveles_que_cuentan=(1, 2)))
+    assert [(n.nivel, n.cuenta) for n in r.noticias] == [(1, True), (3, False)]
+    assert r.activos[0].puntaje == pytest.approx(-1) and r.activos[0].n_noticias == 1
+
+
+def test_fuera_de_lista_cuenta_con_el_peso_mas_bajo_si_se_pide():
+    r = armar_radar(_snap([_nota(dominio="infobae.com")]), ConfigRadar(solo_lista_blanca=False))
+    n = r.noticias[0]
+    assert n.nivel is None and n.cuenta and n.peso_nivel == 0.5 and r.activos[0].puntaje == pytest.approx(-0.5)
+    assert not armar_radar(_snap([_nota(dominio="infobae.com")])).noticias[0].cuenta
+
+
+def test_opinion_por_ruta_no_cuenta():
+    nota = _nota(dominio="seekingalpha.com")
+    nota["url"] = "https://seekingalpha.com/article/1-why-i-am-bullish"
+    assert not armar_radar(_snap([nota])).noticias[0].cuenta
+    nota["url"] = "https://seekingalpha.com/news/1-aaa-beats"
+    assert armar_radar(_snap([nota])).noticias[0].cuenta
+
+
+def test_hechos_van_aparte_y_no_suman():
+    hechos = [{"ticker": "AAA", "fecha": "2026-12-09", "tipo": "8-K", "titulo": "Item 2.02: Results",
+               "url": "https://www.sec.gov/x"},
+              {"ticker": "ZZZ", "fecha": "2026-12-10", "tipo": "6-K", "titulo": "Otro"}]
+    r = armar_radar(leer_snapshot(json.dumps(_snap([], hechos=hechos))))
+    assert [(h.ticker, h.tipo) for h in r.hechos] == [("AAA", "8-K")]
+    assert r.activos[0].puntaje == 0
+
+
+def test_hecho_sin_fecha_se_rechaza():
+    with pytest.raises(ValueError, match="hecho 1"):
+        leer_snapshot(json.dumps(_snap([], hechos=[{"ticker": "AAA", "titulo": "x", "fecha": "ayer"}])))
 
 
 @pytest.mark.parametrize("roto, mensaje", [
