@@ -36,6 +36,7 @@ class Posicion:
     valuacion: float
     descripcion: str = ""
     mercado: str = "BCBA"
+    ganancia: float | None = None   # gain_amount de IOL: valuación − lo invertido, en pesos
 
 
 @dataclass
@@ -77,6 +78,13 @@ def _num(x: object) -> float:
         return 0.0
 
 
+def _opcional(x: object) -> float | None:
+    try:
+        return None if x is None or isinstance(x, bool) else float(x)
+    except (TypeError, ValueError):
+        return None
+
+
 def _tipo(texto: str) -> str:
     return TIPOS.get(" ".join(str(texto or "").lower().split()), "otro")
 
@@ -112,7 +120,7 @@ def leer_cartera_real(texto: str) -> CarteraReal:
         valuacion = _num(p.get("valuation"))
         precio = _num(p.get("unit_price")) or (valuacion / cantidad if valuacion else 0.0) or None
         out.posiciones[ticker] = Posicion(ticker, _tipo(tipo), cantidad, precio, valuacion or cantidad * (precio or 0),
-                                          str(desc or ""), str(mercado or "BCBA"))
+                                          str(desc or ""), str(mercado or "BCBA"), _opcional(p.get("gain_amount")))
     return out
 
 

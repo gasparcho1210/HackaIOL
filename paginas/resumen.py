@@ -11,6 +11,8 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from cartera.diversificacion import ConfigDiversificacion
+from cartera.graficos import mostrar_diversificacion, mostrar_tenencias
 from cartera.pagina import avisar_sin_datos
 from cartera.real import aplicar_balances, aplicar_radar, real_activa
 from balances.analisis import analizar, leer_snapshot as leer_balances
@@ -67,6 +69,8 @@ except (ValueError, UnicodeDecodeError) as e:
 
 avisar_sin_datos(real, snap_radar_orig, snap_bal_orig)
 if real is not None and not snap_radar["cartera"]:
+    st.title("🧭 Resumen de la cartera")
+    mostrar_tenencias(real, [])
     st.info("Tu cartera real no tiene acciones, CEDEARs ni bonos para puntuar.")
     st.stop()
 
@@ -84,6 +88,11 @@ escala = st.sidebar.slider("Variación de precio que da ±1 (%)", 2, 30, 10) / 1
 umbral = st.sidebar.slider("Alerta si el puntaje total es menor o igual a", -1.0, 0.0, -0.25, 0.05)
 peso_min = st.sidebar.slider("…y la tenencia pesa al menos (%)", 0, 30, 5) / 100
 caida = st.sidebar.slider("Alerta si el precio cae más de (%)", 1, 30, 10) / 100
+
+st.sidebar.header("4. Diversificación")
+cfg_div = ConfigDiversificacion(
+    peso_max=st.sidebar.slider("Alerta si un activo pesa más de (%)", 10, 90, 40, 5) / 100,
+    corr_alta=st.sidebar.slider("Alerta si dos activos tienen una correlación de al menos", 0.5, 1.0, 0.8, 0.05))
 
 cfg = ConfigResumen(w_n, w_b, w_p, escala, ventana, umbral, peso_min, -caida)
 radar = armar_radar(snap_radar)
@@ -118,6 +127,10 @@ c4.metric("Mejor puntaje", mejor.ticker if mejor else "—", num(mejor.total) if
 if res.alertas:
     st.error("**Para mirar primero:**\n" + "\n".join(
         f"- **{t.ticker}** ({t.peso:.0%} de la cartera): {'; '.join(t.motivos)}." for t in res.alertas))
+
+# ---------- Tenencias ----------
+tenencias = mostrar_tenencias(real, snap_radar_orig.get("cartera") or [])
+mostrar_diversificacion(tenencias, series(snap_pre), cfg_div)
 
 # ---------- Mapa de calor ----------
 st.subheader("Puntaje por tenencia y por fuente")
