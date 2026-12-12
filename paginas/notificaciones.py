@@ -1,13 +1,13 @@
-"""Página de notificaciones por WhatsApp (la abre app.py).
+"""Página de notificaciones por WhatsApp y Telegram (la abre app.py).
 
-Arma alertas con los snapshots de los otros módulos, las filtra según lo que quiere cada número,
-saca las que ya se mandaron y las envía por Twilio o Meta. Sin credenciales, todo es en modo demo.
+Arma alertas con los snapshots de los otros módulos, las filtra según lo que quiere cada destinatario,
+saca las que ya se mandaron y las envía por WhatsApp (Twilio o Meta) o Telegram (bot). Sin credenciales,
+cada canal queda en modo demo.
 """
 from __future__ import annotations
 
 import html
 import os
-import re
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -19,14 +19,16 @@ import streamlit as st
 from notificaciones.alertas import (EVENTOS, NOMBRE_PAGINA, ORDEN_PRIORIDAD, PRIORIDADES, TIPOS_INVERSION,
                                     ConfigAlertas, armar_alertas)
 from notificaciones.datos import cargar_fuentes
-from notificaciones.destinatarios import Destinatario, cargar, enmascarar, filtrar, guardar, validar_numero
-from notificaciones.envio import Registro, armar_mensaje, credenciales, enviar, leer_env, mensaje_prueba
+from notificaciones.destinatarios import CANALES, Destinatario, cargar, filtrar, guardar, validar_destino
+from notificaciones.envio import (Credenciales, Registro, a_html, armar_mensaje, buscar_chats, credenciales,
+                                  credenciales_telegram, enviar, leer_env, mensaje_prueba)
 
 RAIZ = Path(__file__).parent.parent
 DATOS = RAIZ / "datos"
 CARPETA = DATOS / "notificaciones"
 CONFIG, EJEMPLO = CARPETA / "config.json", CARPETA / "config.ejemplo.json"
 BA = ZoneInfo("America/Argentina/Buenos_Aires")
+ICONO_CANAL = {"whatsapp": "🟢", "telegram": "🔵"}
 COLOR_PRIORIDAD = alt.Scale(domain=["alta", "media", "baja"], range=["#dc2626", "#f59e0b", "#16a34a"])
 
 
@@ -36,15 +38,14 @@ def ahora() -> datetime:
 
 def etiqueta(d: Destinatario) -> str:
     estado = "" if d.activo else " (pausado)"
-    return f"{d.nombre or 'Sin nombre'} · {enmascarar(d.numero)}{estado}"
+    return f"{ICONO_CANAL[d.canal]} {d.nombre or 'Sin nombre'} · {d.enmascarado}{estado}"
 
 
-def burbuja(texto: str) -> str:
-    """Mensaje con formato de WhatsApp (*negrita*, _cursiva_). Todo el texto se escapa antes."""
-    t = html.escape(texto)
-    t = re.sub(r"\*([^*\n]+)\*", r"<b>\1</b>", t)
-    t = re.sub(r"(?<!\w)_([^_\n]+)_(?!\w)", r"<i>\1</i>", t)
-    return ("<div style='background:#dcf8c6;color:#111;border-radius:10px;padding:12px 14px;max-width:560px;"
+def burbuja(texto: str, canal: str = "whatsapp") -> str:
+    """Mensaje como se ve en el chat (*negrita*, _cursiva_). Todo el texto se escapa antes (a_html)."""
+    t = a_html(texto)
+    fondo = "#dcf8c6" if canal == "whatsapp" else "#e3f2fd"
+    return (f"<div style='background:{fondo};color:#111;border-radius:10px;padding:12px 14px;max-width:560px;"
             "font-family:system-ui,sans-serif;font-size:14px;line-height:1.4;white-space:pre-wrap;"
             f"box-shadow:0 1px 1px rgba(0,0,0,.15)'>{t}</div>")
 
@@ -85,20 +86,32 @@ dias_repetir = st.sidebar.slider("No repetir la misma alerta durante (días)", 1
 cfg = ConfigAlertas(intensidad, dias_noticia, dias_evento, float(liq_min), bal_min)
 fuentes, avisos_datos = cargar_fuentes(DATOS)
 alertas = armar_alertas(fuentes, cfg)
-cred = credenciales(RAIZ / ".env")
+CRED = {"whatsapp": credenciales(RAIZ / ".env"), "telegram": credenciales_telegram(RAIZ / ".env")}
 url_app = os.environ.get("APP_URL") or leer_env(RAIZ / ".env").get("APP_URL", "")
 # En modo demo se usa otro registro, así una prueba no bloquea el envío real después.
-registro = Registro(CARPETA / ("enviadas_demo.json" if cred.demo else "enviadas.json"))
+REGISTROS = {False: Registro(CARPETA / "enviadas.json"), True: Registro(CARPETA / "enviadas_demo.json")}
 momento = ahora()
 
+
+def cred_de(d: Destinatario) -> Credenciales:
+    return CRED[d.canal]
+
+
+def registro_de(d: Destinatario) -> Registro:
+    return REGISTROS[cred_de(d).demo]
+
+
+def mandar(d: Destinatario, texto: str):
+    return enviar(cred_de(d), d.numero, texto, etiqueta=d.enmascarado)
+
 # ---------- Encabezado ----------
-st.title("📲 Notificaciones por WhatsApp")
+st.title("📲 Notificaciones por WhatsApp y Telegram")
 st.caption(f"Alertas con los datos del {fuentes.fecha:%d/%m/%Y}. Esta página **no opera**: solo avisa cuando hay "
            "algo que conviene que hagas vos.")
 st.markdown(
     "La app revisa los resultados de las otras secciones y arma **alertas que piden una acción**: una tenencia en "
     "alerta, una noticia negativa fuerte, plata sin invertir, un evento corporativo cercano o un balance flojo. "
-    "Cada número recibe **solo lo que eligió** (prioridad, tipo de inversión, empresas y tipo de evento) y "
+    "Cada destinatario elige su **canal** (WhatsApp o Telegram) y recibe **solo lo que eligió** (prioridad, tipo de inversión, empresas y tipo de evento) y "
     "**nunca la misma alerta dos veces** dentro de la ventana anti-spam. Todas las alertas de un envío van en "
     "**un solo mensaje**."
 )
@@ -108,19 +121,24 @@ digraph {
   edge [color="#6b7280"];
   R [label="Resumen"]; N [label="Radar de noticias"]; L [label="Gestor de liquidez"]; B [label="Balances"];
   A [label="Alertas que piden\\nuna acción", fillcolor="#fde68a"];
-  F [label="Filtro por número\\n(prioridad, tipo,\\nempresas, evento)"];
+  F [label="Filtro por destinatario\\n(prioridad, tipo,\\nempresas, evento)"];
   D [label="Anti-spam\\n(¿ya se mandó?)"];
   W [label="WhatsApp\\n(Twilio / Meta / demo)", fillcolor="#bbf7d0"];
-  R -> A; N -> A; L -> A; B -> A; A -> F -> D -> W;
+  T [label="Telegram\\n(bot / demo)", fillcolor="#bfdbfe"];
+  R -> A; N -> A; L -> A; B -> A; A -> F -> D; D -> W; D -> T;
 }
 """, width="stretch")
 
-if cred.demo:
-    st.warning(f"**Modo demo:** {cred.motivo} Los botones muestran lo que se mandaría, pero no sale nada a "
-               "internet. Para enviar de verdad, mirá *Cómo configurar el envío* al final de la página.")
-else:
-    st.success(f"**Envío activo por {'Twilio' if cred.proveedor == 'twilio' else 'WhatsApp Cloud API (Meta)'}.** "
-               "Las credenciales salen del entorno o de `.env` y no se muestran.")
+NOMBRE_PROVEEDOR = {"twilio": "Twilio", "meta": "WhatsApp Cloud API (Meta)", "telegram": "bot de Telegram"}
+e1, e2 = st.columns(2)
+for col, canal in ((e1, "whatsapp"), (e2, "telegram")):
+    c = CRED[canal]
+    if c.demo:
+        col.warning(f"**{CANALES[canal]}: modo demo.** {c.motivo} Muestra lo que se mandaría, pero no sale nada "
+                    "a internet. Ver *Cómo configurar el envío* al final.")
+    else:
+        col.success(f"**{CANALES[canal]}: envío activo** por {NOMBRE_PROVEEDOR[c.proveedor]}. Las credenciales "
+                    "salen del entorno o de `.env` y no se muestran.")
 for a in avisos_datos:
     st.info(a)
 
@@ -128,51 +146,86 @@ if aviso := st.session_state.pop("aviso", None):
     st.toast(aviso, icon="✅")
     st.success(aviso)
 
-# ---------- 1. Números ----------
-st.subheader("1. Números de WhatsApp")
+# ---------- 1. Destinatarios ----------
+st.subheader("1. Destinatarios")
 if st.session_state.get("es_ejemplo"):
-    st.info("Estos son **números de ejemplo** (ficticios). Agregá el tuyo; cuando guardes un cambio se crea "
+    st.info("Estos son **destinatarios de ejemplo** (ficticios). Agregá el tuyo; cuando guardes un cambio se crea "
             "`datos/notificaciones/config.json`, que queda fuera de git.")
 if dests:
     st.dataframe(pd.DataFrame([{
-        "Nombre": d.nombre or "—", "Número": enmascarar(d.numero), "Estado": "✅ activo" if d.activo else "⏸️ pausado",
+        "Nombre": d.nombre or "—", "Canal": f"{ICONO_CANAL[d.canal]} {CANALES[d.canal]}", "Destino": d.enmascarado,
+        "Estado": "✅ activo" if d.activo else "⏸️ pausado",
         "Prioridades": ", ".join(PRIORIDADES[p].split(" ", 1)[1] for p in d.prioridades) or "ninguna",
         "Empresas": ", ".join(d.tickers) or "todas",
         "Alertas hoy": len(filtrar(alertas, d)),
     } for d in dests]), hide_index=True, width="stretch")
-    st.caption("Los números se muestran tapados. El archivo local tiene el número completo; el registro de envíos "
-               "guarda solo un hash.")
+    st.caption("Los números y chats se muestran tapados. El archivo local tiene el dato completo; el registro de "
+               "envíos guarda solo un hash.")
 else:
-    st.info("Todavía no hay números. Agregá uno abajo.")
+    st.info("Todavía no hay destinatarios. Agregá uno abajo.")
+
+
+def agregar(canal: str, destino: str, nombre: str) -> None:
+    n, error = validar_destino(canal, destino)
+    if error:
+        st.error(error)
+        return
+    nuevo = Destinatario(n, nombre.strip()[:60], canal=canal)
+    if any(x.clave == nuevo.clave for x in dests):
+        st.warning("Ese destinatario ya está cargado.")
+        return
+    if st.session_state.get("es_ejemplo"):
+        dests.clear()  # el primer destinatario real reemplaza a los de ejemplo
+    dests.append(nuevo)
+    persistir()
+    avisar(f"Agregado {nuevo.enmascarado} ({CANALES[canal]}).")
+    st.rerun()
+
 
 c_alta, c_baja = st.columns(2)
 with c_alta:
+    st.markdown("**Agregar un destinatario**")
+    canal = st.segmented_control("Canal", list(CANALES), format_func=lambda c: f"{ICONO_CANAL[c]} {CANALES[c]}",
+                                 default="whatsapp", key="canal_alta") or "whatsapp"
     with st.form("alta"):
-        st.markdown("**Agregar un número**")
         nombre = st.text_input("Nombre (opcional)", max_chars=60, placeholder="Ej.: mi celular")
-        numero = st.text_input("Número con código de país", placeholder="+54 9 11 1234 5678",
-                               help="Formato E.164: +, código de país y número. En Argentina va el 9 y sin el 15.")
+        if canal == "whatsapp":
+            destino = st.text_input("Número con código de país", placeholder="+54 9 11 1234 5678",
+                                    help="Formato E.164: +, código de país y número. En Argentina va el 9 y sin el 15.")
+        else:
+            destino = st.text_input("chat_id de Telegram", placeholder="123456789",
+                                    help="Mandale /start a tu bot y tocá «Buscar chats», o pegalo a mano. "
+                                         "En un grupo empieza con -. Un canal público se escribe como @nombre.")
         if st.form_submit_button("Agregar", type="primary"):
-            n, error = validar_numero(numero)
+            agregar(canal, destino, nombre)
+    if canal == "telegram":
+        tg = CRED["telegram"]
+        if st.button("🔎 Buscar chats que le escribieron al bot", disabled=tg.demo, width="stretch",
+                     help="Necesita TELEGRAM_BOT_TOKEN." if tg.demo else "Lee getUpdates del bot (últimas 24 h)."):
+            chats, error = buscar_chats(tg)
+            st.session_state.chats_tg = chats
             if error:
                 st.error(error)
-            elif any(d.numero == n for d in dests):
-                st.warning("Ese número ya está cargado.")
-            else:
-                if st.session_state.get("es_ejemplo"):
-                    dests.clear()  # el primer número real reemplaza a los de ejemplo
-                dests.append(Destinatario(n, nombre.strip()))
-                persistir()
-                avisar(f"Agregado {enmascarar(n)}.")
-                st.rerun()
+            elif not chats:
+                st.info("No encontré chats. Abrí el bot en Telegram, mandale /start y volvé a buscar. "
+                        "Telegram guarda esos mensajes unas 24 horas.")
+        for ch in st.session_state.get("chats_tg", []):
+            ya = any(x.canal == "telegram" and x.numero == ch.chat_id for x in dests)
+            fila = st.columns([3, 1])
+            fila[0].markdown(f"**{html.escape(ch.nombre) or 'Sin nombre'}** · {ch.tipo} · `{ch.chat_id}`")
+            if fila[1].button("Ya está" if ya else "Agregar", key=f"tg_{ch.chat_id}", disabled=ya):
+                agregar("telegram", ch.chat_id, ch.nombre)
+        if tg.demo:
+            st.caption("Sin token del bot no se pueden buscar chats: pegá el chat_id a mano (en demo no se envía nada).")
 with c_baja:
     if dests:
         with st.form("baja"):
-            st.markdown("**Quitar un número**")
-            quitar = st.selectbox("Número", range(len(dests)), format_func=lambda i: etiqueta(dests[i]))
+            st.markdown("**Quitar un destinatario**")
+            quitar = st.selectbox("Destinatario", range(len(dests)), format_func=lambda i: etiqueta(dests[i]))
             if st.form_submit_button("Quitar"):
-                registro.olvidar(dests[quitar].numero)
-                avisar(f"Quitado {enmascarar(dests.pop(quitar).numero)}.")
+                for r in REGISTROS.values():
+                    r.olvidar(dests[quitar].clave)
+                avisar(f"Quitado {dests.pop(quitar).enmascarado}.")
                 persistir()
                 st.rerun()
 
@@ -180,12 +233,14 @@ if not dests:
     st.stop()
 
 # ---------- 2. Preferencias ----------
-st.subheader("2. Qué recibe cada número")
-i = st.selectbox("Número", range(len(dests)), format_func=lambda k: etiqueta(dests[k]), key="pref_numero")
+st.subheader("2. Qué recibe cada destinatario")
+i = st.selectbox("Destinatario", range(len(dests)), format_func=lambda k: etiqueta(dests[k]), key="pref_numero")
 d = dests[i]
 tickers_cartera = sorted({t for a in alertas for t in a.ticker.split(", ") if t} | set(fuentes.tipos) | set(d.tickers))
-with st.form(f"prefs_{d.numero}"):
+with st.form(f"prefs_{d.clave}"):
     activo = st.toggle("Recibir notificaciones", value=d.activo)
+    st.caption(f"Canal: {ICONO_CANAL[d.canal]} **{CANALES[d.canal]}**. Para usar el otro canal, agregá un "
+               "destinatario nuevo: un número de WhatsApp y un chat de Telegram son datos distintos.")
     p1, p2 = st.columns(2)
     prioridades = p1.multiselect("Prioridad", list(PRIORIDADES), d.prioridades, format_func=PRIORIDADES.get)
     tipos = p2.multiselect("Tipo de inversión", list(TIPOS_INVERSION), d.tipos_inversion,
@@ -199,7 +254,7 @@ with st.form(f"prefs_{d.numero}"):
         avisar("Preferencias guardadas.")
         st.rerun()
 if not (d.prioridades and d.tipos_inversion and d.eventos):
-    st.warning("Con alguna lista vacía, este número no recibe ninguna alerta.")
+    st.warning("Con alguna lista vacía, este destinatario no recibe ninguna alerta.")
 
 # ---------- 3. Alertas ----------
 st.subheader("3. Alertas de hoy")
@@ -215,7 +270,7 @@ if alertas:
         "Prioridad": a.prioridad, "Orden": ORDEN_PRIORIDAD[a.prioridad], "Evento": EVENTOS[a.evento],
         "Tipo": TIPOS_INVERSION[a.tipo_inversion], "Activo": a.ticker, "Alerta": a.titulo, "Detalle": a.detalle,
         "Qué hacer": a.accion, "Sección": NOMBRE_PAGINA.get(a.pagina, ""),
-        "Para este número": "✅" if d.quiere(a) else "—",
+        "Para este destinatario": "✅" if d.quiere(a) else "—",
     } for a in alertas])
     st.markdown("**Alertas por tipo de evento y prioridad**")
     st.altair_chart(alt.Chart(df).mark_bar(size=22).encode(
@@ -225,7 +280,7 @@ if alertas:
         color=alt.Color("Prioridad:N", scale=COLOR_PRIORIDAD, legend=alt.Legend(orient="top")),
         order=alt.Order("Orden:Q"), tooltip=["Evento", "Prioridad", "count():Q"],
     ).properties(height=alt.Step(34)), width="stretch")
-    st.caption(f"La columna *Para este número* marca las que recibiría **{etiqueta(d)}** con sus preferencias.")
+    st.caption(f"La columna *Para este destinatario* marca las que recibiría **{etiqueta(d)}** con sus preferencias.")
     st.dataframe(df.drop(columns=["Orden"]), hide_index=True, width="stretch",
                  column_config={"Prioridad": st.column_config.TextColumn(width="small"),
                                 "Detalle": st.column_config.TextColumn(width="large")})
@@ -239,7 +294,8 @@ else:
 # ---------- 4. Vista previa y envío ----------
 st.subheader("4. Vista previa y envío")
 suyas = filtrar(alertas, d)
-nuevas = registro.nuevas(d.numero, suyas, momento, dias_repetir)
+cred, registro = cred_de(d), registro_de(d)
+nuevas = registro.nuevas(d.clave, suyas, momento, dias_repetir)
 repetidas = len(suyas) - len(nuevas)
 st.markdown(f"A **{etiqueta(d)}** le corresponden **{len(suyas)}** alertas: **{len(nuevas)} nuevas** y "
             f"**{repetidas} ya enviadas** en los últimos {dias_repetir} días (esas no se repiten).")
@@ -248,49 +304,63 @@ v1, v2 = st.columns([3, 2])
 with v1:
     if nuevas:
         texto = armar_mensaje(nuevas, momento, url_app)
-        st.html(burbuja(texto))
-        st.caption(f"{len(texto)} caracteres. Si no entra todo, el mensaje lo dice y manda a la app.")
+        st.html(burbuja(texto, d.canal))
+        st.caption(f"Así se ve en {CANALES[d.canal]}. {len(texto)} caracteres. Si no entra todo, el mensaje lo "
+                   "dice y manda a la app.")
     else:
-        st.info("No hay alertas nuevas para este número: no se mandaría nada.")
+        st.info("No hay alertas nuevas para este destinatario: no se mandaría nada.")
 with v2:
     sufijo = " (demo)" if cred.demo else ""
-    if st.button(f"Enviar alertas nuevas a este número{sufijo}", type="primary", disabled=not (nuevas and d.activo),
-                 width="stretch"):
-        r = enviar(cred, d.numero, armar_mensaje(nuevas, momento, url_app))
+    if st.button(f"Enviar alertas nuevas por {CANALES[d.canal]}{sufijo}", type="primary",
+                 disabled=not (nuevas and d.activo), width="stretch"):
+        r = mandar(d, armar_mensaje(nuevas, momento, url_app))
         if r.ok:
-            registro.marcar(d.numero, nuevas, momento)
+            registro.marcar(d.clave, nuevas, momento)
             avisar(r.detalle + (" Quedaron registradas como enviadas (registro de demo)." if r.demo else ""))
             st.rerun()
         else:
             st.error(r.detalle)
     if not d.activo:
-        st.caption("Este número está pausado.")
-    if st.button(f"Enviar a todos los números activos{sufijo}", width="stretch"):
+        st.caption("Este destinatario está pausado.")
+    if st.button("Enviar a todos los destinatarios activos", width="stretch",
+                 help="Cada uno por su canal. Un canal sin credenciales queda en demo."):
         for x in dests:
-            nx = registro.nuevas(x.numero, filtrar(alertas, x), momento, dias_repetir)
+            rx = registro_de(x)
+            nx = rx.nuevas(x.clave, filtrar(alertas, x), momento, dias_repetir)
             if not x.activo or not nx:
                 st.write(f"⏭️ {etiqueta(x)}: nada nuevo.")
                 continue
-            r = enviar(cred, x.numero, armar_mensaje(nx, momento, url_app))
+            r = mandar(x, armar_mensaje(nx, momento, url_app))
             if r.ok:
-                registro.marcar(x.numero, nx, momento)
+                rx.marcar(x.clave, nx, momento)
             st.write(("✅ " if r.ok else "❌ ") + r.detalle)
     if st.button(f"Mandar mensaje de prueba{sufijo}", width="stretch"):
-        r = enviar(cred, d.numero, mensaje_prueba(momento))
+        r = mandar(d, mensaje_prueba(momento))
         (st.success if r.ok else st.error)(r.detalle)
         if r.demo:
-            st.html(burbuja(mensaje_prueba(momento)))
-    if repetidas and st.button("Olvidar los envíos a este número", width="stretch",
-                               help="Borra el registro anti-spam de este número: las alertas vuelven a ser nuevas."):
-        registro.olvidar(d.numero)
+            st.html(burbuja(mensaje_prueba(momento), d.canal))
+    if repetidas and st.button("Olvidar los envíos a este destinatario", width="stretch",
+                               help="Borra el registro anti-spam de este destinatario: las alertas vuelven a ser nuevas."):
+        registro.olvidar(d.clave)
         st.rerun()
 
 # ---------- 5. Configuración ----------
-with st.expander("Cómo configurar el envío (Twilio o Meta)"):
+with st.expander("Cómo configurar el envío (Telegram, Twilio o Meta)"):
     st.markdown("""
-Copiá `.env.example` a `.env` (está en `.gitignore`) y completá **una** de las dos opciones. Reiniciá la app.
+Copiá `.env.example` a `.env` (está en `.gitignore`), completá el canal que quieras usar y reiniciá la app.
+Podés usar Telegram y WhatsApp a la vez: cada destinatario usa su canal.
 
-**Opción 1: sandbox de WhatsApp de Twilio (lo más rápido para probar)**
+**Telegram (gratis y sin aprobación previa)**
+1. En Telegram, abrí **@BotFather**, mandá `/newbot` y elegí un nombre. BotFather te da un **token**
+   (algo como `123456789:AA...`). Ponelo en `TELEGRAM_BOT_TOKEN`.
+2. Cada persona que quiera recibir tiene que **abrir el bot y mandarle /start**. Un bot no puede escribirle
+   primero a nadie.
+3. En esta página elegí *Telegram*, tocá **Buscar chats que le escribieron al bot** y agregá el chat. La app lee
+   `getUpdates`, que guarda los mensajes unas 24 horas y no anda si el bot tiene un webhook. También podés pegar
+   el `chat_id` a mano. Para un grupo, agregá el bot al grupo: el `chat_id` empieza con `-`.
+4. El token da control total del bot: no lo compartas. Si se filtra, pedí uno nuevo con `/revoke` en BotFather.
+
+**WhatsApp, opción 1: sandbox de Twilio (lo más rápido para probar)**
 1. Creá una cuenta en Twilio y abrí *Messaging → Try it out → Send a WhatsApp message*.
 2. **Cada número que quiera recibir** tiene que unirse al sandbox: desde ese WhatsApp, mandá el mensaje
    `join <tu-código>` al número del sandbox (+1 415 523 8886). El código lo muestra la consola de Twilio.
@@ -300,7 +370,7 @@ Copiá `.env.example` a `.env` (está en `.gitignore`) y completá **una** de la
    probar, mandá cualquier mensaje al sandbox antes. La unión al sandbox también vence después de un tiempo:
    si deja de llegar, volvé a mandar `join <tu-código>`.
 
-**Opción 2: WhatsApp Cloud API de Meta**
+**WhatsApp, opción 2: WhatsApp Cloud API de Meta**
 1. Creá una app en developers.facebook.com con el producto WhatsApp.
 2. Copiá el *token de acceso* y el *Phone number ID* a `META_WHATSAPP_TOKEN` y `META_PHONE_NUMBER_ID`.
 3. Con el número de prueba de Meta, agregá cada destinatario a la lista de números permitidos.

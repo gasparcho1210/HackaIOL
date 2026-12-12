@@ -6,9 +6,11 @@ import pytest
 
 from notificaciones.alertas import Alerta, ConfigAlertas, armar_alertas
 from notificaciones.datos import cargar_fuentes
-from notificaciones.destinatarios import Destinatario, cargar, enmascarar, filtrar, guardar, validar_numero
-from notificaciones.envio import (LIMITE_CARACTERES, Credenciales, Registro, armar_mensaje, credenciales, enviar,
-                                  huella, leer_env, pedido_meta, pedido_twilio)
+from notificaciones.destinatarios import (Destinatario, cargar, enmascarar, enmascarar_destino, filtrar, guardar,
+                                         validar_chat_id, validar_destino, validar_numero)
+from notificaciones.envio import (LIMITE_CARACTERES, Credenciales, Registro, a_html, armar_mensaje, buscar_chats,
+                                  credenciales, credenciales_telegram, enviar, huella, leer_env, pedido_meta,
+                                  pedido_telegram, pedido_twilio)
 
 RAIZ = Path(__file__).parent.parent
 DATOS = RAIZ / "datos"
@@ -76,7 +78,9 @@ def test_config_ignora_opciones_desconocidas(tmp_path):
 
 def test_ejemplo_del_repo_es_valido_y_ficticio():
     dests = cargar(DATOS / "notificaciones" / "config.ejemplo.json")
-    assert dests and all(d.numero.startswith("+54911000000") for d in dests)
+    assert {d.canal for d in dests} == {"whatsapp", "telegram"}
+    assert all(d.numero.startswith("+54911000000") for d in dests if d.canal == "whatsapp")
+    assert all(d.numero.startswith("10000000") for d in dests if d.canal == "telegram")
 
 
 def test_numeros_reales_fuera_de_git():
@@ -229,3 +233,128 @@ def test_envio_ok_y_error_sin_filtrar_datos():
                lambda req: (400, json.dumps({"message": "Not a valid WhatsApp sandbox participant", "sid": "AC1"})))
     assert not r.ok and "sandbox participant" in r.detalle
     assert "secreto" not in r.detalle and "1112" not in r.detalle
+
+
+# ---------- Telegram ----------
+
+TOKEN = "123456789:AAH_ejemplo-de-token-falso_0123456789"
+TG = Credenciales("telegram", {"token": TOKEN})
+
+
+@pytest.mark.parametrize("texto, esperado", [("123456789", "123456789"), (" -1001234567890 ", "-1001234567890"),
+                                             ("@mi_canal_iol", "@mi_canal_iol")])
+def test_chat_id_valido(texto, esperado):
+    assert validar_chat_id(texto) == (esperado, None)
+
+
+@pytest.mark.parametrize("texto", ["", "0", "abc", "+5491112345678", "@ab", "12.5", "https://t.me/x"])
+def test_chat_id_invalido(texto):
+    numero, error = validar_chat_id(texto)
+    assert numero is None and error
+
+
+def test_validar_destino_por_canal():
+    assert validar_destino("telegram", "123456789")[0] == "123456789"
+    assert validar_destino("whatsapp", "123456789")[0] is None
+    assert validar_destino("sms", "123")[0] is None
+
+
+def test_enmascarar_chat():
+    assert enmascarar_destino("telegram", "987654321") == "chat ••••4321"
+    assert enmascarar_destino("telegram", "@canal_publico") == "@canal_publico"
+
+
+def test_config_con_canales(tmp_path):
+    ruta = tmp_path / "config.json"
+    guardar(ruta, [Destinatario("+5491112345678"), Destinatario("123456789", canal="telegram")])
+    leidos = cargar(ruta)
+    assert [d.canal for d in leidos] == ["whatsapp", "telegram"]
+    ruta.write_text(json.dumps({"destinatarios": [{"numero": "123456789", "canal": "telegram"},
+                                                  {"numero": "123456789", "canal": "telegram"}]}))
+    assert len(cargar(ruta)) == 1
+    ruta.write_text(json.dumps({"destinatarios": [{"numero": "123", "canal": "fax"}]}))
+    with pytest.raises(ValueError):
+        cargar(ruta)
+    # una config vieja, sin canal, sigue siendo WhatsApp
+    ruta.write_text(json.dumps({"destinatarios": [{"numero": "+5491112345678"}]}))
+    assert cargar(ruta)[0].canal == "whatsapp"
+
+
+def test_clave_antispam_separa_canales(tmp_path):
+    wa, tg = Destinatario("+5491112345678"), Destinatario("5491112345678", canal="telegram")
+    assert wa.clave == "+5491112345678" and wa.clave != tg.clave
+    reg = Registro(tmp_path / "enviadas.json")
+    reg.marcar(wa.clave, [_alerta()], AHORA)
+    assert reg.nuevas(tg.clave, [_alerta()], AHORA, 7)
+
+
+def test_credenciales_telegram():
+    assert credenciales_telegram(entorno={}).demo
+    assert credenciales_telegram(entorno={"TELEGRAM_BOT_TOKEN": "cualquiera"}).demo  # formato inválido
+    assert credenciales_telegram(entorno={"TELEGRAM_BOT_TOKEN": TOKEN}).proveedor == "telegram"
+    assert credenciales_telegram(entorno={"TELEGRAM_BOT_TOKEN": TOKEN, "TELEGRAM_MODO": "demo"}).demo
+
+
+def test_a_html_escapa_y_formatea():
+    assert a_html("*Hola* <b>x</b> & _chau_") == "<b>Hola</b> &lt;b&gt;x&lt;/b&gt; &amp; <i>chau</i>"
+    assert a_html("NVDA_USD") == "NVDA_USD"
+
+
+def test_pedido_telegram():
+    req = pedido_telegram(TG, "123456789", "*MCP IOL* <script>")
+    assert req.full_url == f"https://api.telegram.org/bot{TOKEN}/sendMessage"
+    j = json.loads(req.data)
+    assert j["chat_id"] == "123456789" and j["parse_mode"] == "HTML"
+    assert j["text"] == "<b>MCP IOL</b> &lt;script&gt;"
+
+
+def test_mensaje_real_entra_en_telegram(alertas):
+    texto = a_html(armar_mensaje(alertas, AHORA))
+    assert len(texto) <= 4096 and "<b>" in texto
+
+
+def test_envio_telegram_sin_filtrar_el_token():
+    assert enviar(TG, "123456789", "x", lambda req: (200, '{"ok": true}'), etiqueta="chat ••••6789").ok
+    r = enviar(TG, "123456789", "x", lambda req: (400, json.dumps(
+        {"ok": False, "error_code": 400, "description": "Bad Request: chat not found"})), etiqueta="chat ••••6789")
+    assert not r.ok and "chat not found" in r.detalle and TOKEN not in r.detalle
+
+    def cae(req):
+        raise OSError(f"no conecta con {req.full_url}")
+    r = enviar(TG, "123456789", "x", cae)
+    assert not r.ok and TOKEN not in r.detalle
+
+
+def test_demo_telegram_no_usa_la_red():
+    def prohibido(_):
+        raise AssertionError("en demo no se llama a la red")
+    r = enviar(credenciales_telegram(entorno={}), "123456789", "hola", prohibido, etiqueta="chat ••••6789")
+    assert r.ok and r.demo
+    assert buscar_chats(credenciales_telegram(entorno={}), prohibido)[1]
+
+
+def test_buscar_chats():
+    respuesta = {"ok": True, "result": [
+        {"update_id": 1, "message": {"chat": {"id": 111222333, "type": "private", "first_name": "Chino",
+                                              "last_name": "Pérez"}, "text": "/start"}},
+        {"update_id": 2, "message": {"chat": {"id": 111222333, "type": "private", "first_name": "Chino"}}},
+        {"update_id": 3, "my_chat_member": {"chat": {"id": -100555, "type": "supergroup", "title": "Inversiones"}}},
+        {"update_id": 4, "callback_query": {"id": "x"}},
+        {"update_id": 5, "message": {"chat": {"id": "no es número", "type": "private"}}},
+    ]}
+    pedidos = []
+
+    def transporte(req):
+        pedidos.append(req)
+        return 200, json.dumps(respuesta)
+    chats, error = buscar_chats(TG, transporte)
+    assert error is None
+    assert [(c.chat_id, c.tipo) for c in chats] == [("111222333", "private"), ("-100555", "supergroup")]
+    assert chats[1].nombre == "Inversiones"
+    assert "offset" not in pedidos[0].full_url  # no marca los mensajes como leídos
+
+
+def test_buscar_chats_error_sin_token():
+    chats, error = buscar_chats(TG, lambda req: (409, json.dumps(
+        {"ok": False, "description": "Conflict: can't use getUpdates method while webhook is active"})))
+    assert chats == [] and "webhook" in error and TOKEN not in error

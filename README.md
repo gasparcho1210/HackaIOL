@@ -14,7 +14,7 @@ avisa y dice con qué herramienta validar.
 | Gestor de liquidez | Propone dónde poner la plata quieta: caución o FCI money market | [liquidez](docs/modulos/liquidez.md) |
 | Radar de noticias | Qué noticia le pega más a tu cartera, con fuentes por niveles | [noticias](docs/modulos/noticias.md) |
 | Análisis de balances | Márgenes, ROE, deuda, P/E y P/VL de cada tenencia | [balances](docs/modulos/balances.md) |
-| Notificaciones | Avisos por WhatsApp de lo que pide una acción | [notificaciones](docs/modulos/notificaciones.md) |
+| Notificaciones | Avisos por WhatsApp o Telegram de lo que pide una acción | [notificaciones](docs/modulos/notificaciones.md) |
 | Operar con el agente | Pedirle órdenes a Claude con el MCP: manuales, recomendadas (con link a su sección) o en modo autónomo (apagado) | [operaciones](docs/modulos/operaciones.md) |
 
 ## Correrlo en 5 minutos

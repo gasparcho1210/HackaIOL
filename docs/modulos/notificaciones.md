@@ -1,6 +1,6 @@
-# Módulo: notificaciones por WhatsApp
+# Módulo: notificaciones por WhatsApp y Telegram
 
-Manda por WhatsApp **solo lo que pide que hagas algo**. **No opera:** avisa y dice en qué sección ver el detalle.
+Manda por **WhatsApp** o **Telegram** (cada destinatario elige su canal) **solo lo que pide que hagas algo**. **No opera:** avisa y dice en qué sección ver el detalle.
 
 ![Notificaciones](../img/notificaciones.jpg)
 
@@ -14,20 +14,26 @@ flowchart LR
     AS -- Sí --> X[No se manda]
     AS -- No --> E{¿Hay credenciales?}
     E -- No --> D[Modo demo: solo muestra]
-    E -- Sí --> W[Twilio o Meta]
+    E -- "Sí, WhatsApp" --> W[Twilio o Meta]
+    E -- "Sí, Telegram" --> T[Bot de Telegram]
 ```
 
 ## Página en la app
 
-- **Números:** alta y baja de números en formato **E.164** (`+`, código de país y número). En Argentina, WhatsApp
+- **Destinatarios y canal:** cada destinatario es un número de **WhatsApp** o un chat de **Telegram**. Se elige
+  el canal al agregarlo. Para recibir por los dos, se agregan dos destinatarios.
+- **WhatsApp:** números en formato **E.164** (`+`, código de país y número). En Argentina, WhatsApp
   usa el 9 y sin el 15: `+54 9 11 1234 5678`. La app rechaza un número mal escrito y avisa por qué.
-- **Preferencias por número:** prioridad (alta, media, baja), tipo de inversión (acciones, CEDEARs, bonos,
+- **Telegram:** el destino es un **chat_id** (un número; en grupos empieza con `-`) o un `@canal` público. El botón
+  **Buscar chats que le escribieron al bot** los encuentra solo (ver abajo) o se pega a mano.
+- **Preferencias por destinatario:** prioridad (alta, media, baja), tipo de inversión (acciones, CEDEARs, bonos,
   FCI / caución), empresas puntuales (vacío = todas) y tipo de evento.
-- **Vista previa** del mensaje tal como llega (todas las alertas en **un solo mensaje** por número).
-- **Anti-spam:** cada alerta tiene un id fijo; la misma alerta no se le manda dos veces al mismo número dentro de
-  la ventana (7 días por defecto).
-- **Envío** por **Twilio** o por la **WhatsApp Cloud API de Meta**. Sin credenciales queda en **modo demo**:
-  muestra lo que mandaría y no sale nada a internet. Hay un botón de **mensaje de prueba**.
+- **Vista previa** del mensaje tal como llega en su canal (todas las alertas en **un solo mensaje**).
+- **Anti-spam:** cada alerta tiene un id fijo; la misma alerta no se le manda dos veces al mismo destinatario
+  dentro de la ventana (7 días por defecto). WhatsApp y Telegram llevan cuentas separadas.
+- **Envío:** WhatsApp por **Twilio** o por la **WhatsApp Cloud API de Meta**; Telegram por la **Bot API**. Cada
+  canal sin credenciales queda en **modo demo**: muestra lo que mandaría y no sale nada a internet. Hay un botón
+  de **mensaje de prueba** y uno para **enviar a todos** (cada uno por su canal).
 
 ## Alertas que se generan
 
@@ -41,12 +47,43 @@ Salen de los datos de las otras secciones. Los umbrales se cambian en la barra l
 | Eventos corporativos | Dividendo, pago o asamblea en los próximos 7 días | Media si faltan 3 días o menos |
 | Balances | Semáforo promedio ≤ −0,34, o el balance no cuadra | Media si pesa ≥ 10% |
 
-Con los datos del 12/12 salen 7: liquidez ($10.000.000 quietos), noticia negativa de MELI, MELI, NVDA e YPFD en
-alerta, balance flojo de YPFD y el dividendo de KO del 15/12.
+Con los datos del 12/12 salen 6: liquidez ($10.000.000 quietos), NVDA e YPFD en alerta, balance flojo de YPFD,
+el dividendo de KO del 15/12 y una noticia negativa de MELI.
 
 ## Configurar el envío
 
-1. Copiá `.env.example` a `.env` (está en `.gitignore`) y completá Twilio **o** Meta. También sirven variables de entorno.
+Copiá `.env.example` a `.env` (está en `.gitignore`) y completá el canal que quieras. También sirven variables de
+entorno. Se pueden usar los dos canales a la vez.
+
+### Telegram
+
+```mermaid
+sequenceDiagram
+    participant U as Vos (Telegram)
+    participant B as Tu bot
+    participant A as App
+    U->>B: /start
+    A->>B: getUpdates (botón «Buscar chats»)
+    B-->>A: chat_id y nombre
+    A->>A: guardás el chat como destinatario
+    A->>B: sendMessage (alertas)
+    B-->>U: mensaje
+```
+
+1. En Telegram, abrí **@BotFather**, mandá `/newbot` y elegí nombre y usuario. Te da un **token**
+   (`123456789:AA...`). Ponelo en `TELEGRAM_BOT_TOKEN`.
+2. Cada persona que quiera recibir **abre el bot y le manda `/start`**. Un bot no puede escribirle primero a nadie.
+3. En la página, elegí *Telegram* y tocá **Buscar chats que le escribieron al bot**. La app lee `getUpdates` y
+   muestra cada chat con un botón *Agregar*. Telegram guarda esos mensajes unas **24 horas**, y `getUpdates` no
+   anda si el bot tiene un webhook. La app no marca los mensajes como leídos.
+4. También podés pegar el `chat_id` a mano. En un grupo, agregá el bot al grupo: el `chat_id` empieza con `-`.
+5. El token da control total del bot. Si se filtra, generá otro con `/revoke` en @BotFather.
+
+El mensaje sale con `parse_mode` HTML: la app escapa todo el texto y solo convierte la negrita y la cursiva.
+
+### WhatsApp
+
+1. Completá Twilio **o** Meta en `.env`.
 2. **Sandbox de Twilio:** cada número que quiera recibir tiene que **unirse primero**, mandando `join <código>`
    al +1 415 523 8886 desde su WhatsApp (el código está en la consola de Twilio). Un número que no se unió no
    recibe nada. La unión vence después de un tiempo: si deja de llegar, hay que mandar el `join` otra vez.
@@ -55,6 +92,6 @@ alerta, balance flojo de YPFD y el dividendo de KO del 15/12.
    esa ventana hacen falta **plantillas aprobadas**, que esta versión todavía no usa.
 
 La configuración se guarda en `datos/notificaciones/config.json` (fuera de git). En el repo solo está
-`config.ejemplo.json`, con números ficticios.
+`config.ejemplo.json`, con números y chats ficticios.
 
-Privacidad de los números: ver [seguridad.md](../seguridad.md#privacidad-de-los-números).
+Privacidad de los números y chats: ver [seguridad.md](../seguridad.md#privacidad-de-los-números).
