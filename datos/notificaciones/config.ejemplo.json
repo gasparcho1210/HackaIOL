@@ -1,0 +1,22 @@
+{
+  "destinatarios": [
+    {
+      "numero": "+5491100000001",
+      "nombre": "Ejemplo: yo",
+      "activo": true,
+      "prioridades": ["alta", "media"],
+      "tipos_inversion": ["accion", "cedear", "bono", "fci_caucion"],
+      "tickers": [],
+      "eventos": ["resumen", "noticia_negativa", "liquidez", "evento_corporativo", "balance"]
+    },
+    {
+      "numero": "+5491100000002",
+      "nombre": "Ejemplo: solo CEDEARs y urgentes",
+      "activo": true,
+      "prioridades": ["alta"],
+      "tipos_inversion": ["cedear"],
+      "tickers": ["NVDA", "MELI"],
+      "eventos": ["resumen", "noticia_negativa"]
+    }
+  ]
+}

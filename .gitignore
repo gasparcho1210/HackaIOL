@@ -3,3 +3,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 datos/noticias/candidatas_*.json
+.env
+datos/notificaciones/config.json
+datos/notificaciones/enviadas*.json
+datos/notificaciones/*.tmp

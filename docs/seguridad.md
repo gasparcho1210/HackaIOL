@@ -11,6 +11,9 @@
 | Detector de texto que da órdenes en noticias | Marcar y descartar notas sospechosas | ✅ (`es_sospechosa`) |
 | Texto de la web escapado en la app | Que una nota no meta links, HTML o fórmulas | ✅ (`texto_seguro`, `url_segura`) |
 | Lista blanca de fuentes de noticias | Que solo entren medios conocidos y fuentes oficiales | ✅ (`noticias/lista_blanca.json`) |
+| Credenciales de WhatsApp fuera del repo | Que un token no termine en GitHub | ✅ (`.env` en `.gitignore`, `.env.example` vacío) |
+| Números de WhatsApp fuera del repo y tapados | Privacidad de los destinatarios | ✅ (ver abajo) |
+| Anti-spam de notificaciones | No mandar la misma alerta dos veces | ✅ (`Registro`) |
 | Registro de cada propuesta | Auditoría | 🔜 |
 
 ## Plan de habilitación
@@ -56,3 +59,29 @@ flowchart LR
 El detector es una red de seguridad, no la defensa principal: un texto malicioso bien escrito puede no
 caer en los patrones. La defensa principal son las capas 1 y 2. La lista blanca achica la superficie de ataque, pero no la cierra:
 un medio confiable puede citar un texto malicioso, o un comentario de lector puede colarse en un RSS.
+
+## Privacidad de los números
+
+Un número de WhatsApp es un dato personal. La página de notificaciones lo trata así:
+
+| Dónde | Qué se guarda |
+|---|---|
+| `datos/notificaciones/config.json` | El número completo y sus preferencias. Está en `.gitignore`: queda solo en tu máquina. |
+| `datos/notificaciones/config.ejemplo.json` (en el repo) | Solo números ficticios (`+54 9 11 0000 000x`). |
+| `datos/notificaciones/enviadas*.json` | Qué alerta se mandó y cuándo, con un **hash** del número (SHA-256), no el número. En `.gitignore`. |
+| Pantalla de la app | El número tapado: `+54 9 •••• ••5678`. |
+| Errores del proveedor | Solo el mensaje de error, sin el número, el token ni el resto de la respuesta. |
+| Credenciales (Twilio / Meta) | Solo en variables de entorno o en `.env` (en `.gitignore`). La app nunca las muestra. |
+
+Otras reglas:
+
+- **Sin credenciales no sale nada:** el modo demo no se conecta a internet. Un test lo controla (`test_demo_no_usa_la_red`).
+- **El texto de la web no manda:** las noticias que llegan al mensaje son solo el título, en una línea y con largo
+  máximo. Las noticias sospechosas de prompt injection (las que no cuentan para el puntaje) no generan alertas.
+- **El mensaje no da órdenes de compra o venta:** dice qué revisar y en qué sección. La página de notificaciones
+  no llama al MCP ni opera: solo lee los snapshots.
+- **Consentimiento:** cada número tiene que aceptar recibir mensajes. En el sandbox de Twilio eso es el `join`;
+  en producción, el opt-in que pide WhatsApp Business. Quitar un número borra también su registro de envíos.
+- **Quién ve el mensaje:** WhatsApp es cifrado de punta a punta entre teléfonos, pero Twilio o Meta procesan el
+  texto para enviarlo. Por eso el mensaje lleva lo mínimo para actuar: tickers, porcentajes y, en la liquidez
+  ociosa, el monto sin invertir. No lleva cantidades de cada tenencia, número de cuenta ni credenciales.
