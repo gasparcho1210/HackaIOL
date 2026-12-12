@@ -83,8 +83,8 @@ Une los tres módulos en un **puntaje por tenencia**, de −1 a +1, para saber q
   $$S = \frac{\sum_{k \in D} w_k\, s_k}{\sum_{k \in D} w_k} \qquad S_{cartera} = \sum_t peso_t \cdot S_t$$
 
 - **Alertas** con el motivo: puntaje total bajo en una tenencia que pesa, alerta del radar, caída fuerte de precio
-  o precio local que no coincide con el del exterior. Con los datos de hoy: **NVDA** (noticias −0,82 y −18% en 30
-  días) e **YPFD** (precio dudoso).
+  o precio local que no coincide con el del exterior. Con los datos de hoy: **NVDA** (−18% en 30 días),
+  **MELI** (alerta del radar por el impuesto digital de Brasil) e **YPFD** (precio dudoso).
 - **Gráficos:** mapa de calor tenencia × fuente, aporte de cada tenencia al puntaje de la cartera y precios en base 100.
 - Links a la página de cada módulo para seguir el análisis.
 
@@ -116,24 +116,36 @@ Une los tres módulos en un **puntaje por tenencia**, de −1 a +1, para saber q
 
 ![Radar de noticias](docs/img/radar.jpg)
 
-**Cómo se buscan las noticias:** búsqueda abierta pero filtrada por una **lista blanca** de fuentes.
-`python -m noticias.buscar` arma una consulta por tenencia (ticker + nombre), baja los RSS de Google Noticias
-(y los 8-K de la SEC para CEDEARs), deja solo medios de [`noticias/lista_blanca.json`](noticias/lista_blanca.json)
-(Ámbito, Infobae, El Cronista, La Nación, Reuters, Bloomberg, CNBC, CNV, BYMA, SEC y otros), junta la misma
-noticia publicada en varios medios y guarda las candidatas. Después Claude elige las relevantes y las clasifica.
-En la prueba del 12/12, de 724 notas quedaron 139 de la lista, 129 sin duplicados y Claude eligió 22.
+**Cómo se buscan las noticias:** con una **lista blanca por niveles**, ordenada por distancia al dato
+([`noticias/lista_blanca.json`](noticias/lista_blanca.json)). Los diarios generalistas no entran.
+
+| Nivel | Fuentes | Peso |
+|---|---|---|
+| N1 | SEC, CNV, BYMA, BCRA, Fed, PR Newswire, Business Wire, GlobeNewswire, prensa de cada empresa | 1,0 |
+| N2 | Reuters, Bloomberg, Bloomberg Línea, Dow Jones, AP, FT, WSJ, Nikkei Asia, Barron's | 0,8 |
+| N3 | Yahoo Finance, Nasdaq, Investing.com, TradingView, Seeking Alpha (solo noticias), brókers | 0,5 |
+
+Cada noticia se multiplica por el peso de su nivel: $s_i' = s_i \cdot f_i \cdot w_{\text{nivel}(i)}$.
+`python -m noticias.buscar` trabaja en **dos carriles**: *verdad dura* (8-K y 6-K de la SEC más
+`get_next_corporate_events`, sin sentimiento) y *contexto* (RSS de Yahoo Finance y Nasdaq por ticker,
+Google Noticias y, con clave propia, Finnhub y Marketaux). Compara el dominio exacto o un subdominio, filtra
+por ruta en sitios que mezclan noticias y opinión, y si la misma noticia sale en varios medios deja la de mejor
+nivel. No saltea paywalls: de Bloomberg, FT o WSJ usa el título y el resumen del RSS, y busca el mismo hecho en
+la SEC o en los cables de prensa.
 
 - **Barra lateral:** elegís el snapshot del radar o subís uno, la vida media de una noticia (cuántos días
-  tarda en pesar la mitad), cuándo hay alerta (puntaje mínimo y peso mínimo del activo) y si cuentan las
-  fuentes fuera de la lista blanca (por defecto, no).
+  tarda en pesar la mitad), cuándo hay alerta (puntaje mínimo y peso mínimo del activo), **qué niveles de
+  fuente cuentan** (por ejemplo, solo N1 y N2) y si cuentan las fuentes fuera de la lista blanca (por defecto, no).
 - **Cómo se buscaron estas noticias:** el embudo de la búsqueda (leídas → en la lista → sin duplicados → elegidas).
+- **De qué nivel son las fuentes:** cuántas noticias hay de cada nivel y la tabla de niveles con su peso.
 - **Resumen:** índice de la cartera (de −1 a +1) con un termómetro, activos en alerta, cantidad de noticias
   y de eventos próximos. Arriba, un aviso de seguridad y la nota del snapshot (por ejemplo, que la cartera es de ejemplo).
 - **Impacto en la cartera por activo:** barra = puntaje × peso. Rojo es negativo, verde positivo.
 - **Mapa de riesgo:** peso en la cartera contra puntaje de noticias. La zona roja es la zona de alerta.
 - **Tabla por activo**, **línea de tiempo** de noticias (los puntos viejos se ven más transparentes porque pesan menos)
-  y la **lista de noticias** con filtros, resumen, link, en qué otros medios salió y avisos ("conviene leerla",
+  y la **lista de noticias** con filtros (activo, impacto y nivel), etiqueta **N1/N2/N3**, resumen, link, en qué otros medios salió y avisos ("conviene leerla",
   "posible prompt injection" o "fuente fuera de la lista blanca").
+- **Carril de verdad dura:** tabla con los 8-K y 6-K de la SEC (hechos, sin impacto ni puntaje).
 - **Agenda de eventos corporativos** de los próximos 30 días y las **fórmulas** en LaTeX.
 
 Detalle de las fórmulas y los controles en [noticias/README.md](noticias/README.md).
@@ -220,8 +232,8 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 python -m liquidez.cli datos/snapshot_2026-12-12_13h25.json --reserva 1000000          # saldo real del simulador
 python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json --monto 1000000 --reserva 0 # saldo simulado
-python -m noticias.buscar datos/noticias/snapshot_2026-12-12_14h26.json             # busca noticias (RSS + lista blanca)
-python -m noticias.cli datos/noticias/snapshot_2026-12-12_14h26.json --vida-media 14
+python -m noticias.buscar datos/noticias/snapshot_2026-12-12_15h30.json             # busca noticias (RSS + lista blanca)
+python -m noticias.cli datos/noticias/snapshot_2026-12-12_15h30.json --vida-media 14
 python -m balances.cli datos/balances/snapshot_2026-12-12_14h12.json
 ```
 

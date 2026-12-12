@@ -11,11 +11,20 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from noticias.fuentes import cargar_lista_blanca, pesos_por_nivel
 from noticias.radar import ConfigRadar, armar_radar, leer_snapshot, texto_seguro, url_segura
 
 DATOS = Path(__file__).parent.parent / "datos" / "noticias"
 VERDE, ROJO, GRIS, AZUL = "#16a34a", "#dc2626", "#9ca3af", "#2563eb"
 COLOR_IMPACTO = alt.Scale(domain=["positivo", "neutro", "negativo"], range=[VERDE, GRIS, ROJO])
+LISTA = cargar_lista_blanca()
+PESOS = pesos_por_nivel(LISTA)
+NOMBRE_NIVEL = {1: "Fuentes primarias y cables", 2: "Agencias y prensa financiera", 3: "Plataformas y brókers"}
+EJEMPLOS_NIVEL = {1: "SEC EDGAR, CNV, BYMA, BCRA, Fed, PR Newswire, Business Wire, GlobeNewswire, prensa de cada empresa",
+                  2: "Reuters, Bloomberg, Bloomberg Línea, Dow Jones, AP, FT, WSJ, Nikkei Asia, Barron's",
+                  3: "Yahoo Finance, Nasdaq, Investing.com, TradingView, Seeking Alpha (solo noticias), IOL, PPI, Balanz"}
+ICONO_NIVEL = {1: "🟦 N1", 2: "🟩 N2", 3: "🟨 N3", None: "⬜ fuera de lista"}
+COLOR_NIVEL = alt.Scale(domain=["N1", "N2", "N3", "Fuera de lista"], range=["#1d4ed8", "#16a34a", "#ca8a04", GRIS])
 
 
 def pct(x: float) -> str:
@@ -59,11 +68,16 @@ vida_media = st.sidebar.slider("Vida media de una noticia (días)", 1, 60, 14,
 umbral = st.sidebar.slider("Alerta si el puntaje del activo es menor o igual a", -1.0, 0.0, -0.4, 0.05)
 peso_min = st.sidebar.slider("…y el activo pesa al menos (%)", 0, 30, 5) / 100
 st.sidebar.header("3. Fuentes")
+niveles = st.sidebar.multiselect(
+    "Niveles que cuentan para el puntaje", [1, 2, 3], default=[1, 2, 3],
+    format_func=lambda k: f"N{k}: {NOMBRE_NIVEL[k]} (peso {PESOS.get(k, 0):.1f})".replace(".", ","),
+    help="Nivel 1: SEC, CNV, BYMA, cables de prensa de las empresas. Nivel 2: Reuters, Bloomberg, FT, WSJ. "
+         "Nivel 3: Yahoo Finance, Nasdaq, brókers. Cada noticia se multiplica por el peso de su nivel.")
 fuera_cuentan = st.sidebar.toggle("Contar fuentes fuera de la lista blanca", value=False,
                                   help="Por seguridad, las noticias de medios que no están en "
                                        "noticias/lista_blanca.json no suman al puntaje.")
 cfg = ConfigRadar(vida_media_dias=vida_media, umbral_alerta=umbral, peso_minimo_alerta=peso_min,
-                  solo_lista_blanca=not fuera_cuentan)
+                  solo_lista_blanca=not fuera_cuentan, niveles_que_cuentan=tuple(niveles))
 radar = armar_radar(snap, cfg)
 
 # ---------- Encabezado ----------
@@ -100,6 +114,34 @@ if busq := snap.get("busqueda"):
                 x=alt.X("Notas:Q", title="Cantidad de notas"),
                 tooltip=["Paso", "Notas"])
             st.altair_chart(emb + emb.mark_text(align="left", dx=4).encode(text="Notas:Q"), width="stretch")
+        if busq.get("detalle"):
+            st.caption(texto_seguro(busq["detalle"]))
+
+# ---------- Fuentes por nivel ----------
+with st.expander("🏷️ De qué nivel son las fuentes", expanded=True):
+    st.markdown(
+        "Las fuentes se ordenan por **distancia al dato**. El **nivel 1** publica el hecho tal cual (la SEC, la CNV, "
+        "el comunicado de la empresa). El **nivel 2** son agencias que lo cuentan con poca opinión (Reuters, "
+        "Bloomberg). El **nivel 3** son plataformas y brókers, que agregan análisis y suelen ser optimistas. "
+        "Por eso una noticia de nivel 3 pesa la mitad que una de nivel 1. Los diarios generalistas no entran."
+    )
+    df_niv = pd.DataFrame([{"Nivel": f"N{n.nivel}" if n.nivel else "Fuera de lista",
+                            "Cuenta": "cuenta" if n.cuenta else "no cuenta"} for n in radar.noticias])
+    if not df_niv.empty:
+        orden = ["N1", "N2", "N3", "Fuera de lista"]
+        barras_niv = alt.Chart(df_niv).mark_bar().encode(
+            y=alt.Y("Nivel:N", sort=orden, title=None),
+            x=alt.X("count():Q", title="Noticias en el snapshot"),
+            color=alt.Color("Nivel:N", scale=COLOR_NIVEL, legend=None),
+            opacity=alt.Opacity("Cuenta:N", scale=alt.Scale(domain=["cuenta", "no cuenta"], range=[1, 0.3]),
+                                legend=alt.Legend(title=None, orient="top")),
+            tooltip=["Nivel", "Cuenta", alt.Tooltip("count():Q", title="Noticias")])
+        st.altair_chart(barras_niv.properties(height=alt.Step(30)), width="stretch")
+    st.dataframe(pd.DataFrame([{"Nivel": f"N{k}", "Qué es": NOMBRE_NIVEL[k], "Peso": PESOS.get(k, 0),
+                                "Ejemplos": EJEMPLOS_NIVEL[k]}
+                               for k in (1, 2, 3)]),
+                 hide_index=True, width="stretch",
+                 column_config={"Peso": st.column_config.NumberColumn(format="%.1f")})
 
 # ---------- Resumen ----------
 st.markdown(
@@ -184,7 +226,8 @@ st.subheader("Línea de tiempo de noticias")
 st.caption("Cada punto es una noticia. El tamaño es la intensidad; los puntos más transparentes son más viejos "
            "y pesan menos en el puntaje.")
 filas_n = [{"Fecha": n.fecha, "Ticker": t, "Impacto": n.impacto, "Intensidad": n.intensidad,
-            "Peso por antigüedad": n.factor_tiempo, "Título": n.titulo, "Fuente": n.fuente}
+            "Peso por antigüedad": n.factor_tiempo, "Título": n.titulo, "Fuente": n.fuente,
+            "Nivel": f"N{n.nivel}" if n.nivel else "fuera"}
            for n in radar.noticias if n.cuenta for t in n.tickers]
 if filas_n:
     tl = alt.Chart(pd.DataFrame(filas_n)).mark_circle().encode(
@@ -194,7 +237,7 @@ if filas_n:
         size=alt.Size("Intensidad:Q", scale=alt.Scale(domain=[1, 3], range=[80, 400]), legend=None),
         opacity=alt.Opacity("Peso por antigüedad:Q", scale=alt.Scale(domain=[0, 1], range=[0.2, 1]), legend=None),
         tooltip=["Ticker", "Fecha:T", "Impacto", "Intensidad", alt.Tooltip("Peso por antigüedad:Q", format=".2f"),
-                 "Fuente", "Título"],
+                 "Fuente", "Nivel", "Título"],
     )
     hoy = alt.Chart(pd.DataFrame({"Fecha": [radar.fecha]})).mark_rule(color=AZUL, strokeDash=[4, 4]).encode(x="Fecha:T")
     st.altair_chart(tl + hoy, width="stretch")
@@ -203,24 +246,31 @@ if filas_n:
 st.subheader("Noticias")
 tickers = st.multiselect("Filtrar por activo", [a.ticker for a in radar.activos], placeholder="Todos")
 impactos = st.multiselect("Filtrar por impacto", ["negativo", "neutro", "positivo"], placeholder="Todos")
+ver_niveles = st.multiselect("Filtrar por nivel de la fuente", [1, 2, 3], placeholder="Todos",
+                             format_func=lambda k: f"N{k}: {NOMBRE_NIVEL[k]}")
 ICONO = {"positivo": "🟢", "neutro": "⚪", "negativo": "🔴"}
 for n in radar.noticias:
     if tickers and not set(n.tickers) & set(tickers):
         continue
     if impactos and n.impacto not in impactos:
         continue
+    if ver_niveles and n.nivel not in ver_niveles:
+        continue
     with st.container(border=True):
         if n.sospechosa:
             st.error("⛔ Posible prompt injection: el texto parece dar órdenes. No cuenta para el puntaje. "
                      "Leela con cuidado y no le pidas a ningún agente que haga lo que dice.")
-        st.markdown(f"{ICONO[n.impacto]} **{texto_seguro(n.titulo)}**")
+        st.markdown(f"{ICONO[n.impacto]} `{ICONO_NIVEL[n.nivel]}` **{texto_seguro(n.titulo)}**")
         antig = f"{n.factor_tiempo:.2f}".replace(".", ",")
+        peso_n = f"{n.peso_nivel:.1f}".replace(".", ",")
         meta = (f"{', '.join(n.tickers)} · {n.fecha:%d/%m/%Y} · {texto_seguro(n.fuente)}"
                 f"{' · fuente oficial' if n.oficial else ''} · impacto {n.impacto}, intensidad {n.intensidad}/3 · "
-                f"peso por antigüedad {antig}")
+                f"peso por antigüedad {antig} · peso del nivel {peso_n}")
         st.caption(meta)
         if n.otras_fuentes:
             st.caption("También en: " + ", ".join(texto_seguro(f) for f in n.otras_fuentes))
+        if n.en_lista_blanca and not n.cuenta and not n.sospechosa:
+            st.info(f"Nivel {n.nivel}: no cuenta para el puntaje porque lo sacaste en la barra lateral.")
         if not n.en_lista_blanca:
             st.warning(f"Fuente fuera de la lista blanca ({texto_seguro(n.dominio or 'sin dominio')})."
                        + (" No cuenta para el puntaje." if cfg.solo_lista_blanca else " Cuenta porque lo elegiste."))
@@ -231,6 +281,18 @@ for n in radar.noticias:
                        "Conviene leer la nota completa.")
         if url := url_segura(n.url):
             st.link_button("Leer la nota", url)
+
+# ---------- Verdad dura ----------
+st.subheader("Carril de verdad dura: hechos ante la SEC")
+st.caption("Hechos relevantes presentados por las empresas: 8-K (empresas de EE.UU.) y 6-K (ADRs argentinos). "
+           "Son datos, no opiniones: no tienen impacto ni suman al puntaje. Abrí el documento para ver el detalle.")
+if radar.hechos:
+    st.dataframe(pd.DataFrame([{
+        "Fecha": h.fecha.strftime("%d/%m/%Y"), "Ticker": h.ticker, "Tipo": h.tipo, "Qué presentó": h.titulo,
+        "Fuente": h.fuente, "Link": url_segura(h.url)} for h in radar.hechos]),
+        hide_index=True, width="stretch", column_config={"Link": st.column_config.LinkColumn(display_text="ver")})
+else:
+    st.info("El snapshot no tiene hechos de la SEC. Corré noticias.buscar con SEC_USER_AGENT para bajarlos.")
 
 # ---------- Agenda ----------
 st.subheader(f"Agenda de eventos corporativos (próximos {cfg.dias_agenda} días)")
@@ -249,7 +311,10 @@ with st.expander("📐 Fórmulas que usa el radar"):
     st.latex(r"s_i = \text{signo}_i \cdot \frac{\text{intensidad}_i}{3}, \qquad \text{signo}_i \in \{-1, 0, +1\}")
     st.markdown("Peso por antigüedad, con vida media $T_{1/2}$ en días:")
     st.latex(r"f_i = 2^{-\,\text{edad}_i / T_{1/2}}")
+    st.markdown("Peso del nivel de la fuente: $w_1 = 1$, $w_2 = 0{,}8$, $w_3 = 0{,}5$ (se cambian en "
+                "noticias/lista\\_blanca.json). Señal final de la noticia:")
+    st.latex(r"s_i' = s_i \cdot f_i \cdot w_{\text{nivel}(i)}")
     st.markdown("Puntaje del activo $t$ (suma de sus noticias, limitado a $[-1, 1]$):")
-    st.latex(r"S_t = \min\!\left(1,\ \max\!\left(-1,\ \sum_{i \in t} s_i \, f_i\right)\right)")
+    st.latex(r"S_t = \min\!\left(1,\ \max\!\left(-1,\ \sum_{i \in t} s_i'\right)\right)")
     st.markdown("Impacto en la cartera, con $w_t$ el peso del activo, e índice de la cartera:")
     st.latex(r"I_t = w_t \cdot S_t, \qquad I = \sum_t I_t")

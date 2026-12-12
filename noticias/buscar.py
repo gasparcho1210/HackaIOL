@@ -3,12 +3,15 @@
 Uso:
     python -m noticias.buscar datos/noticias/snapshot_2026-12-12_14h05.json [--dias 30] [--max-por-ticker 8]
 
-Lee la cartera del snapshot indicado (o de cualquier JSON con la clave "cartera"), baja los RSS,
-filtra por la lista blanca, saca duplicados y escribe
+Lee la cartera del snapshot indicado (o de cualquier JSON con la clave "cartera"), baja las fuentes de los
+dos carriles, filtra por la lista blanca por niveles, saca duplicados y escribe
 datos/noticias/candidatas_<AAAA-MM-DD>_<HH>h<MM>.json (hora de Buenos Aires).
 
-Para los 8-K de la SEC definí la variable SEC_USER_AGENT con un nombre y un mail de contacto
-(la SEC lo pide), por ejemplo:  SEC_USER_AGENT="radar-noticias tu_mail@ejemplo.com"
+Variables de entorno opcionales (nunca se guardan en el archivo de salida):
+    SEC_USER_AGENT="radar-noticias tu_mail@ejemplo.com"   8-K / 6-K de la SEC (la SEC pide un contacto)
+    FINNHUB_API_KEY=...                                    noticias de Finnhub por ticker
+    MARKETAUX_API_KEY=...                                  noticias de Marketaux, filtradas por dominio
+Con --sin-google no se usa Google Noticias (sus RSS son solo para uso personal y no comercial).
 
 Si los RSS se bajan con otra herramienta (por ejemplo, el navegador), se pueden pasar ya leídos con
 --items items.json, con el formato {"GGAL": [{"titulo", "url", "fecha", "fuente", "dominio"}, ...]}.
@@ -21,7 +24,7 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .fuentes import a_dict, buscar, cargar_lista_blanca, consulta_para, filtrar_y_deduplicar
+from .fuentes import Claves, a_dict, buscar, cargar_lista_blanca, consulta_para, filtrar_y_deduplicar
 
 BUENOS_AIRES = timezone(timedelta(hours=-3))  # Argentina no tiene horario de verano
 CARPETA = Path(__file__).parent.parent / "datos" / "noticias"
@@ -46,6 +49,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--max-por-ticker", type=int, default=8)
     p.add_argument("--items", help="ítems ya bajados, en vez de bajar los RSS")
     p.add_argument("--lista-blanca", default=None, help="otra lista blanca (por defecto noticias/lista_blanca.json)")
+    p.add_argument("--sin-google", action="store_true", help="no usar Google Noticias")
     p.add_argument("--salida", help="archivo de salida (por defecto datos/noticias/candidatas_<fecha>_<hora>.json)")
     a = p.parse_args(argv)
 
@@ -59,8 +63,11 @@ def main(argv: list[str] | None = None) -> None:
         consultas = {t: consulta_para(t)[0] for t in items}
         candidatas, est = filtrar_y_deduplicar(items, lista, hoy, a.dias, consultas)
         avisos = [f"Ítems leídos de {a.items} (no se bajaron RSS)."]
+        hechos = []
     else:
-        candidatas, est, avisos = buscar(cartera, hoy, a.dias, lista, os.environ.get("SEC_USER_AGENT"))
+        claves = Claves(sec_user_agent=os.environ.get("SEC_USER_AGENT"), finnhub=os.environ.get("FINNHUB_API_KEY"),
+                        marketaux=os.environ.get("MARKETAUX_API_KEY"), google_noticias=not a.sin_google)
+        candidatas, est, avisos, hechos = buscar(cartera, hoy, a.dias, lista, claves=claves)
 
     candidatas = limitar_por_ticker(candidatas, a.max_por_ticker)
     est["quedan_despues_del_maximo"] = len(candidatas)
@@ -68,16 +75,20 @@ def main(argv: list[str] | None = None) -> None:
     salida.parent.mkdir(parents=True, exist_ok=True)
     salida.write_text(json.dumps({
         "fecha": hoy.isoformat(), "hora": f"{ahora:%H:%M}",
-        "nota": "Noticias candidatas SIN clasificar. Claude agrega impacto, intensidad y resumen y arma el snapshot.",
+        "nota": "Noticias candidatas SIN clasificar. Claude agrega impacto, intensidad y resumen y arma el snapshot. "
+                "Los 'hechos' (SEC) van al snapshot tal cual, sin sentimiento.",
         "consultas": {pos["ticker"]: consulta_para(pos["ticker"], pos.get("descripcion", ""), pos.get("tipo", ""))
                       for pos in cartera},
         "estadisticas": est, "avisos": avisos,
+        "hechos": [a_dict(h) for h in hechos],
         "candidatas": [a_dict(c) for c in candidatas],
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print(f"Leídas {est['leidas']}: {est['fuera_de_lista']} fuera de la lista blanca, "
           f"{est['viejas_o_sin_fecha']} viejas o sin fecha, {est['duplicadas']} duplicadas.")
-    print(f"Quedan {len(candidatas)} candidatas (máximo {a.max_por_ticker} por ticker) en {salida}")
+    print(f"Quedan {len(candidatas)} candidatas (máximo {a.max_por_ticker} por ticker) en {salida}: "
+          f"{est['nivel_1']} de nivel 1, {est['nivel_2']} de nivel 2 y {est['nivel_3']} de nivel 3 (antes del máximo).")
+    print(f"Carril de verdad dura: {len(hechos)} hechos de la SEC.")
     for aviso in avisos:
         print(f"Aviso: {aviso}")
 

@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from .fuentes import cargar_lista_blanca, en_lista_blanca, host_de
+from .fuentes import Fuente, cargar_lista_blanca, fuente_de_item, host_de, pesos_por_nivel
 
 IMPACTOS = {"positivo": 1, "neutro": 0, "negativo": -1}
 INTENSIDAD_MAX = 3
@@ -26,6 +26,7 @@ class ConfigRadar:
     peso_minimo_alerta: float = 0.05   # solo alertar si el activo pesa al menos 5%
     dias_agenda: int = 30              # eventos corporativos de los próximos N días
     solo_lista_blanca: bool = True     # las noticias de fuentes fuera de la lista no cuentan para el puntaje
+    niveles_que_cuentan: tuple[int, ...] = (1, 2, 3)   # niveles de la lista blanca que suman al puntaje
 
 
 @dataclass
@@ -51,12 +52,14 @@ class Noticia:
     impacto_reglas: str = "neutro"     # control cruzado con palabras clave
     sospechosa: bool = False           # posible prompt injection en el texto
     dominio: str = ""
+    nivel: int | None = None           # 1, 2 o 3 según la lista blanca; None = fuera de la lista
+    peso_nivel: float = 1.0            # w del nivel; fuera de la lista se usa el peso más bajo
     en_lista_blanca: bool = True       # la fuente está en noticias/lista_blanca.json
     otras_fuentes: list[str] = field(default_factory=list)
     cuenta: bool = True                # suma al puntaje (no es sospechosa y, si se pide, está en la lista)
     edad_dias: int = 0
     factor_tiempo: float = 1.0
-    senal: float = 0.0                 # s_i * f_i
+    senal: float = 0.0                 # s_i * f_i * w_nivel
 
     @property
     def revisar(self) -> bool:
@@ -72,6 +75,17 @@ class Evento:
     detalle: str = ""
     fuente: str = "MCP IOL"
     url: str = ""
+
+
+@dataclass
+class Hecho:
+    """Carril de verdad dura: un hecho presentado ante un regulador (8-K, 6-K). No lleva sentimiento."""
+    ticker: str
+    fecha: date
+    tipo: str
+    titulo: str
+    url: str = ""
+    fuente: str = "SEC EDGAR"
 
 
 @dataclass
@@ -94,6 +108,7 @@ class Radar:
     agenda: list[Evento]
     indice_cartera: float                 # I = suma de I_t
     avisos: list[str] = field(default_factory=list)
+    hechos: list[Hecho] = field(default_factory=list)
 
     @property
     def alertas(self) -> list[ResultadoActivo]:
@@ -191,6 +206,10 @@ def leer_snapshot(texto: str) -> dict:
                 raise ValueError(f"en la noticia {i + 1}, 'intensidad' tiene que ser 1, 2 o 3")
             senal_base(n["impacto"], n["intensidad"])
             _validar_fecha(n["fecha"], f"de la noticia {i + 1}")
+        for i, h in enumerate(snap.get("hechos") or []):
+            if not h.get("ticker") or not h.get("titulo"):
+                raise ValueError(f"al hecho {i + 1} le falta 'ticker' o 'titulo'")
+            _validar_fecha(h.get("fecha"), f"del hecho {i + 1}")
         for i, ev in enumerate(snap.get("eventos_web") or []):
             if not ev.get("ticker"):
                 raise ValueError(f"al evento web {i + 1} le falta 'ticker'")
@@ -234,6 +253,7 @@ def armar_radar(snap: dict, cfg: ConfigRadar | None = None, lista_blanca: dict |
     """Calcula puntaje por activo, impacto en la cartera, alertas y agenda."""
     cfg = cfg or ConfigRadar()
     lista_blanca = cargar_lista_blanca() if lista_blanca is None else lista_blanca
+    peso_fuera = min(pesos_por_nivel(lista_blanca).values(), default=0.5)
     hoy = date.fromisoformat(snap["fecha"])
     posiciones = pesos_cartera(snap["cartera"])
     en_cartera = {p.ticker for p in posiciones}
@@ -254,16 +274,21 @@ def armar_radar(snap: dict, cfg: ConfigRadar | None = None, lista_blanca: dict |
         edad = (hoy - fecha).days
         f = factor_tiempo(edad, cfg.vida_media_dias)
         dominio = host_de(n.get("dominio") or n.get("url", ""))
-        en_lista = en_lista_blanca(dominio, lista_blanca) is not None
+        fuente: Fuente | None = fuente_de_item(n, lista_blanca)
+        en_lista = fuente is not None
+        peso_nivel = fuente.peso if fuente else peso_fuera
+        nivel_ok = fuente.nivel in cfg.niveles_que_cuentan if fuente else not cfg.solo_lista_blanca
         sospechosa = es_sospechosa(texto)
         noticias.append(Noticia(
             tickers=tickers, fecha=fecha, fuente=n.get("fuente", ""), titulo=n["titulo"],
             resumen=n.get("resumen", ""), url=n.get("url", ""), impacto=n["impacto"],
-            intensidad=int(n["intensidad"]), oficial=bool(n.get("oficial", False)),
+            intensidad=int(n["intensidad"]), oficial=bool(fuente and fuente.oficial),
             impacto_reglas=clasificar_por_reglas(texto), sospechosa=sospechosa,
-            edad_dias=max(0, edad), factor_tiempo=f, senal=senal_base(n["impacto"], n["intensidad"]) * f,
-            dominio=dominio, en_lista_blanca=en_lista, otras_fuentes=list(n.get("otras_fuentes") or []),
-            cuenta=not sospechosa and (en_lista or not cfg.solo_lista_blanca),
+            edad_dias=max(0, edad), factor_tiempo=f,
+            senal=senal_base(n["impacto"], n["intensidad"]) * f * peso_nivel,
+            dominio=dominio, nivel=fuente.nivel if fuente else None, peso_nivel=peso_nivel,
+            en_lista_blanca=en_lista, otras_fuentes=list(n.get("otras_fuentes") or []),
+            cuenta=not sospechosa and nivel_ok,
         ))
 
     sospechosas = [n for n in noticias if n.sospechosa]
@@ -289,8 +314,13 @@ def armar_radar(snap: dict, cfg: ConfigRadar | None = None, lista_blanca: dict |
     agenda = sorted((e for e in _eventos(snap) if hoy <= e.fecha <= limite and e.ticker in en_cartera),
                     key=lambda e: e.fecha)
 
+    hechos = sorted((Hecho(h["ticker"].upper(), date.fromisoformat(h["fecha"]), h.get("tipo", "8-K"), h["titulo"],
+                           h.get("url", ""), h.get("fuente", "SEC EDGAR"))
+                     for h in snap.get("hechos") or [] if h["ticker"].upper() in en_cartera),
+                    key=lambda h: h.fecha, reverse=True)
+
     noticias.sort(key=lambda n: (n.fecha, abs(n.senal)), reverse=True)
-    return Radar(hoy, activos, noticias, agenda, sum(a.impacto_cartera for a in activos), avisos)
+    return Radar(hoy, activos, noticias, agenda, sum(a.impacto_cartera for a in activos), avisos, hechos)
 
 
 # ---------- Mostrar texto de la web sin riesgo ----------
