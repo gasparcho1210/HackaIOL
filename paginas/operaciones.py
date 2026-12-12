@@ -47,6 +47,7 @@ def describir(o: Orden) -> str:
 
 
 def agregar(o: Orden) -> None:
+    o.normalizar()
     if any(x.id == o.id for x in st.session_state.pedido):
         st.session_state.aviso_op = ("warning", f"{o.id} ya está en el pedido.")
     else:
@@ -156,7 +157,7 @@ with tab_manual:
         o.motivo = limpiar(st.text_input("¿Por qué? (opcional, tus palabras)", max_chars=140,
                                          help="Va como 'rationale' al MCP. Sin nombres ni números de cuenta."), 140)
         if st.form_submit_button("Agregar al pedido", type="primary"):
-            errores = validar_orden(o, perm, lim)
+            errores = validar_orden(o.normalizar(), perm, lim)
             if errores:
                 st.error("No se puede agregar:\n\n- " + "\n- ".join(errores))
             else:

@@ -115,6 +115,7 @@ def recomendar(fuentes: Fuentes, perm: Permitidos, saldo: float, lim: Limites | 
                       origen="recomendacion", seccion=PAGINAS[base[-1]][0])
             if o.monto_estimado > lim.tope_por_operacion:
                 o.cantidad = max(1, int(lim.tope_por_operacion // (info.get("precio") or 1)))
+                o.normalizar()
             out.append(Recomendacion(
                 o, f"Vender {o.cantidad:g} {t.ticker} ({cfg.parte_a_vender:.0%} de la tenencia)",
                 motivos + [f"Tenés {info['cantidad']:g} en la cartera."], base,

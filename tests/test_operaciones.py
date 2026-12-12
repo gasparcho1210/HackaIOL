@@ -203,3 +203,27 @@ def test_leer_resultado_y_registro(tmp_path):
 
 def test_registro_fuera_de_git():
     assert "datos/operaciones/" in (RAIZ / ".gitignore").read_text()
+
+
+def test_montos_con_2_decimales_y_cantidades_enteras():
+    # Prueba real del 12/12: IOL rechazó 947302.5900000001 ("tiene que tener hasta 2 decimales").
+    o = Orden("compra", "PAMP", monto=213 * 4447.43, precio_ref=4447.43)
+    assert o.monto == 947302.59
+    assert o.llamada_validacion()["argumentos"]["amount"] == 947302.59
+    assert Orden("compra", "PAMP", monto=100.999).monto == 100.99          # hacia abajo: no se pasa del saldo
+    assert Orden("compra", "GGAL", tipo_orden="limit", precio_limite=5000.129, cantidad=10.0).precio_limite == 5000.12
+    v = Orden("venta", "GGAL", cantidad=15.0)
+    assert v.cantidad == 15 and isinstance(v.cantidad, int)
+    tarde = Orden("caucion", "CAUCION")
+    tarde.monto = 0.1 + 0.2                                                 # asignado después (como en la página)
+    assert tarde.llamada_validacion()["argumentos"]["amount"] == 0.3
+
+
+def test_recomendaciones_con_montos_de_2_decimales(reales):
+    fuentes, perm, saldo, _ = reales
+    for r in recomendar(fuentes, perm, saldo):
+        if r.orden:
+            a = r.orden.llamada_validacion()["argumentos"]
+            for k in ("amount", "limit_price"):
+                if a.get(k) is not None:
+                    assert round(a[k], 2) == a[k] and len(repr(a[k]).split(".")[-1]) <= 2
