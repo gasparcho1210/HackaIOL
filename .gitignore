@@ -8,3 +8,5 @@ datos/notificaciones/config.json
 datos/notificaciones/enviadas*.json
 datos/notificaciones/*.tmp
 datos/operaciones/
+datos/notificaciones/automatico.json
+datos/notificaciones/envio_automatico.log*

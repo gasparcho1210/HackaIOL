@@ -17,6 +17,7 @@
 | Credenciales de WhatsApp y Telegram fuera del repo | Que un token no termine en GitHub | ✅ (`.env` en `.gitignore`, `.env.example` vacío) |
 | Números y chats fuera del repo y tapados | Privacidad de los destinatarios | ✅ (ver abajo) |
 | Anti-spam de notificaciones | No mandar la misma alerta dos veces | ✅ (`Registro`) |
+| Envío automático sin datos personales en el log | Que el log o el estado no expongan números, chats ni tokens | ✅ (`enviar_alertas.py`, `test_estado_sin_datos_personales`) |
 | Operar con el agente: validar primero y confirmar cada orden | Que nada se ejecute sin que el usuario lo vea | ✅ (ver abajo) |
 | Tope por operación, reserva mínima y lista de permitidos en cada pedido | Acotar el daño de un error | ✅ (`operaciones/ordenes.py`) |
 | Modo autónomo apagado por defecto, con advertencia y límites | Que el usuario decida con los riesgos a la vista | ✅ |
@@ -97,6 +98,9 @@ Un número de WhatsApp o un chat_id de Telegram es un dato personal. La página 
 
 Otras reglas:
 
+- **Envío automático:** solo manda a destinatarios guardados en `config.json` (nunca al ejemplo del repo), con
+  el mismo anti-spam que la página. El log y `automatico.json` guardan los destinos tapados. La tarea de Windows
+  corre con tu usuario, sin permisos de administrador.
 - **Sin credenciales no sale nada:** el modo demo no se conecta a internet. Un test lo controla (`test_demo_no_usa_la_red`).
 - **El texto de la web no manda:** las noticias que llegan al mensaje son solo el título, en una línea y con largo
   máximo. Las noticias sospechosas de prompt injection (las que no cuentan para el puntaje) no generan alertas.

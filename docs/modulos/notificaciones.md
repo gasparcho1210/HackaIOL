@@ -95,3 +95,66 @@ La configuración se guarda en `datos/notificaciones/config.json` (fuera de git)
 `config.ejemplo.json`, con números y chats ficticios.
 
 Privacidad de los números y chats: ver [seguridad.md](../seguridad.md#privacidad-de-los-números).
+
+## Envío automático
+
+La página manda cuando tocás un botón. Para que las alertas lleguen **sin abrir la app**, el script
+`enviar_alertas.py` hace lo mismo que **Enviar a todos los destinatarios activos**, y el **Programador de tareas**
+de Windows lo corre cada 30 minutos.
+
+```mermaid
+flowchart LR
+    T[Programador de tareas<br/>cada 30 min] --> S[enviar_alertas.py]
+    S --> C[(config.json:<br/>destinatarios)]
+    S --> D[(último snapshot<br/>de cada módulo)]
+    S --> AS{¿Alerta nueva<br/>para este destinatario?}
+    AS -- No --> X[No manda nada]
+    AS -- Sí --> E[WhatsApp / Telegram / demo]
+    S --> L[(envio_automatico.log<br/>automatico.json)]
+    L --> P[Página: última corrida]
+```
+
+- Usa los **destinatarios guardados** (`datos/notificaciones/config.json`). El ejemplo del repo nunca se usa
+  para enviar: sin `config.json` el script termina con error y no manda nada.
+- Usa el **mismo anti-spam** que la página: si ya mandaste una alerta con el botón, el script no la repite.
+- Un envío que falla **no** se marca como enviado: se reintenta en la corrida siguiente.
+- Usa los umbrales de fábrica (los de la barra lateral de la página no se guardan). `--dias-repetir` cambia la
+  ventana anti-spam.
+- Sin credenciales de un canal, ese canal queda en **modo demo**. `--demo` fuerza el demo en todos.
+
+| Código de salida | Significa |
+|---|---|
+| 0 | Todo bien, aunque no haya nada nuevo |
+| 1 | Falló el envío a algún destinatario (el detalle está en el log) |
+| 2 | No pudo correr: no hay destinatarios guardados o la configuración está mal |
+
+El log queda en `datos/notificaciones/envio_automatico.log` (rota a los 500 KB) y el resumen de la última corrida
+en `datos/notificaciones/automatico.json`. Los dos están en `.gitignore` y muestran los destinos tapados.
+
+### Activarlo en Windows
+
+```powershell
+# 1. Probar una corrida, sin enviar nada
+.venv\Scripts\python enviar_alertas.py --demo
+
+# 2. Programar la tarea "MCP IOL - alertas" (o doble clic en scripts\programar_alertas.bat)
+powershell -ExecutionPolicy Bypass -File scripts\programar_alertas.ps1 -Minutos 30
+
+# Correr la tarea una vez ahora / quitarla
+powershell -ExecutionPolicy Bypass -File scripts\programar_alertas.ps1 -Probar
+powershell -ExecutionPolicy Bypass -File scripts\programar_alertas.ps1 -Quitar
+```
+
+La tarea corre con tu usuario **mientras tenés la sesión de Windows abierta** (así no pide contraseña). Si la
+computadora estuvo apagada, corre apenas puede. En la página, la sección **5. Envío automático** muestra si la
+tarea está programada, cuándo corrió por última vez y qué mandó; si pasó más del doble del intervalo, avisa.
+
+En Linux o macOS se puede usar `cron`: `*/30 * * * * cd /ruta/al/proyecto && .venv/bin/python enviar_alertas.py --silencioso --intervalo 30`.
+
+### Los datos solo cambian con un snapshot nuevo
+
+El script lee el **último snapshot** de cada módulo. Si nadie saca uno nuevo, cada corrida calcula las mismas
+alertas y el anti-spam no manda nada. Para que el envío automático sirva de verdad, también hay que automatizar
+los snapshots: por ejemplo, una **tarea programada de Claude** cada día hábil a las 11:00 que corra los prompts
+de [`prompts/`](../../prompts/) con el MCP de IOL en solo lectura y guarde los JSON en `datos/`. El radar de
+noticias tiene que correr en su propia sesión (ver [seguridad.md](../seguridad.md#prompt-injection)).
