@@ -1,0 +1,38 @@
+{
+  "_nota": "Fuentes aceptadas por el radar. Se compara el dominio de la fuente (y sus subdominios). Editá esta lista para sumar o sacar medios.",
+  "medios_argentina": {
+    "ambito.com": "Ámbito",
+    "infobae.com": "Infobae",
+    "cronista.com": "El Cronista",
+    "lanacion.com.ar": "La Nación",
+    "clarin.com": "Clarín",
+    "iprofesional.com": "iProfesional",
+    "bloomberglinea.com": "Bloomberg Línea",
+    "forbesargentina.com": "Forbes Argentina"
+  },
+  "medios_eeuu": {
+    "reuters.com": "Reuters",
+    "bloomberg.com": "Bloomberg",
+    "cnbc.com": "CNBC",
+    "wsj.com": "The Wall Street Journal",
+    "marketwatch.com": "MarketWatch",
+    "barrons.com": "Barron's",
+    "apnews.com": "AP"
+  },
+  "oficiales": {
+    "cnv.gov.ar": "CNV",
+    "cnv.gob.ar": "CNV",
+    "argentina.gob.ar": "Gobierno argentino",
+    "byma.com.ar": "BYMA",
+    "sec.gov": "SEC",
+    "gfgsa.com": "Grupo Galicia (inversores)",
+    "ypf.com": "YPF",
+    "pampa.com": "Pampa Energía",
+    "investor.mercadolibre.com": "MercadoLibre (inversores)",
+    "apple.com": "Apple",
+    "nvidianews.nvidia.com": "Nvidia (prensa)",
+    "investor.nvidia.com": "Nvidia (inversores)",
+    "investors.coca-colacompany.com": "Coca-Cola (inversores)",
+    "coca-colacompany.com": "Coca-Cola"
+  }
+}

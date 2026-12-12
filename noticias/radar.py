@@ -13,6 +13,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from .fuentes import cargar_lista_blanca, en_lista_blanca, host_de
+
 IMPACTOS = {"positivo": 1, "neutro": 0, "negativo": -1}
 INTENSIDAD_MAX = 3
 
@@ -23,6 +25,7 @@ class ConfigRadar:
     umbral_alerta: float = -0.4        # puntaje del activo a partir del cual hay alerta
     peso_minimo_alerta: float = 0.05   # solo alertar si el activo pesa al menos 5%
     dias_agenda: int = 30              # eventos corporativos de los próximos N días
+    solo_lista_blanca: bool = True     # las noticias de fuentes fuera de la lista no cuentan para el puntaje
 
 
 @dataclass
@@ -47,6 +50,10 @@ class Noticia:
     oficial: bool = False
     impacto_reglas: str = "neutro"     # control cruzado con palabras clave
     sospechosa: bool = False           # posible prompt injection en el texto
+    dominio: str = ""
+    en_lista_blanca: bool = True       # la fuente está en noticias/lista_blanca.json
+    otras_fuentes: list[str] = field(default_factory=list)
+    cuenta: bool = True                # suma al puntaje (no es sospechosa y, si se pide, está en la lista)
     edad_dias: int = 0
     factor_tiempo: float = 1.0
     senal: float = 0.0                 # s_i * f_i
@@ -223,9 +230,10 @@ def _eventos(snap: dict) -> list[Evento]:
 
 # ---------- Radar ----------
 
-def armar_radar(snap: dict, cfg: ConfigRadar | None = None) -> Radar:
+def armar_radar(snap: dict, cfg: ConfigRadar | None = None, lista_blanca: dict | None = None) -> Radar:
     """Calcula puntaje por activo, impacto en la cartera, alertas y agenda."""
     cfg = cfg or ConfigRadar()
+    lista_blanca = cargar_lista_blanca() if lista_blanca is None else lista_blanca
     hoy = date.fromisoformat(snap["fecha"])
     posiciones = pesos_cartera(snap["cartera"])
     en_cartera = {p.ticker for p in posiciones}
@@ -245,22 +253,32 @@ def armar_radar(snap: dict, cfg: ConfigRadar | None = None) -> Radar:
         fecha = date.fromisoformat(n["fecha"])
         edad = (hoy - fecha).days
         f = factor_tiempo(edad, cfg.vida_media_dias)
+        dominio = host_de(n.get("dominio") or n.get("url", ""))
+        en_lista = en_lista_blanca(dominio, lista_blanca) is not None
+        sospechosa = es_sospechosa(texto)
         noticias.append(Noticia(
             tickers=tickers, fecha=fecha, fuente=n.get("fuente", ""), titulo=n["titulo"],
             resumen=n.get("resumen", ""), url=n.get("url", ""), impacto=n["impacto"],
             intensidad=int(n["intensidad"]), oficial=bool(n.get("oficial", False)),
-            impacto_reglas=clasificar_por_reglas(texto), sospechosa=es_sospechosa(texto),
+            impacto_reglas=clasificar_por_reglas(texto), sospechosa=sospechosa,
             edad_dias=max(0, edad), factor_tiempo=f, senal=senal_base(n["impacto"], n["intensidad"]) * f,
+            dominio=dominio, en_lista_blanca=en_lista, otras_fuentes=list(n.get("otras_fuentes") or []),
+            cuenta=not sospechosa and (en_lista or not cfg.solo_lista_blanca),
         ))
 
     sospechosas = [n for n in noticias if n.sospechosa]
     if sospechosas:
         avisos.append(f"{len(sospechosas)} noticia(s) con texto que parece dar órdenes (posible prompt injection). "
                       "No cuentan para el puntaje.")
+    fuera = [n for n in noticias if not n.en_lista_blanca]
+    if fuera:
+        avisos.append(f"{len(fuera)} noticia(s) de fuentes fuera de la lista blanca "
+                      f"({', '.join(sorted({n.dominio or 'sin dominio' for n in fuera}))}). "
+                      + ("No cuentan para el puntaje." if cfg.solo_lista_blanca else "Cuentan igual (lo elegiste así)."))
 
     activos = []
     for p in posiciones:
-        propias = [n for n in noticias if p.ticker in n.tickers and not n.sospechosa]
+        propias = [n for n in noticias if p.ticker in n.tickers and n.cuenta]
         puntaje = max(-1.0, min(1.0, sum(n.senal for n in propias)))
         alerta = puntaje <= cfg.umbral_alerta and p.peso >= cfg.peso_minimo_alerta
         activos.append(ResultadoActivo(p.ticker, p.descripcion, p.tipo, p.peso, puntaje, p.peso * puntaje,

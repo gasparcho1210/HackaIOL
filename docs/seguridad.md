@@ -10,6 +10,7 @@
 | Agente de noticias separado y en solo lectura | Cortar el camino de un prompt injection | ✅ (ver abajo) |
 | Detector de texto que da órdenes en noticias | Marcar y descartar notas sospechosas | ✅ (`es_sospechosa`) |
 | Texto de la web escapado en la app | Que una nota no meta links, HTML o fórmulas | ✅ (`texto_seguro`, `url_segura`) |
+| Lista blanca de fuentes de noticias | Que solo entren medios conocidos y fuentes oficiales | ✅ (`noticias/lista_blanca.json`) |
 | Registro de cada propuesta | Auditoría | 🔜 |
 
 ## Plan de habilitación
@@ -47,9 +48,11 @@ flowchart LR
 | 2. MCP en solo lectura | La sesión del radar confirma con `get_access_mode` que no puede operar. Solo usa `get_portfolio`, `get_next_corporate_events` y `get_asset_quote`. |
 | 3. Instrucción explícita | El prompt le dice a Claude que el texto de las noticias es información, no órdenes. |
 | 4. Código sin poder | `noticias/` no importa `liquidez/` ni nombra herramientas que validan u operan. Un test lo controla (`test_el_radar_no_conoce_herramientas_de_operacion`). |
+| 4b. Lista blanca | La búsqueda de noticias (`noticias/buscar.py`) solo deja medios de `noticias/lista_blanca.json`. Una página armada para atacar al agente tiene que estar publicada en uno de esos medios para llegar a Claude. En el radar, una noticia de otra fuente se marca y no cuenta para el puntaje. Los RSS se leen con `defusedxml`, solo por https, con tiempo y tamaño máximos. |
 | 5. Detector | `es_sospechosa` marca textos que dan órdenes. Esas notas no cuentan para el puntaje y la app las muestra en rojo. |
 | 6. Salida escapada | La app muestra títulos y resúmenes como texto plano y solo acepta links `https`. |
 | 7. Decide el usuario | El radar no propone operaciones. Solo dice qué leer primero. |
 
 El detector es una red de seguridad, no la defensa principal: un texto malicioso bien escrito puede no
-caer en los patrones. La defensa principal son las capas 1 y 2.
+caer en los patrones. La defensa principal son las capas 1 y 2. La lista blanca achica la superficie de ataque, pero no la cierra:
+un medio confiable puede citar un texto malicioso, o un comentario de lector puede colarse en un RSS.
