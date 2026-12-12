@@ -109,3 +109,31 @@ class Registro:
             except json.JSONDecodeError:
                 continue
         return out
+
+
+def ultimo_modo_mcp(eventos: list[dict]) -> tuple[str, str]:
+    """Último modo de acceso del MCP que informó el agente, y cuándo. ("", "") si nunca informó."""
+    for ev in reversed(eventos):
+        modo = str(ev.get("modo_mcp") or "").strip()
+        if ev.get("evento") == "resultado" and modo:
+            return modo, str(ev.get("momento", ""))
+    return "", ""
+
+
+def es_solo_lectura(modo: str) -> bool:
+    m = modo.lower()
+    return "read" in m or "lectura" in m
+
+
+def texto_modo_mcp(modo: str, momento: str = "") -> tuple[str, str]:
+    """(tipo de aviso de Streamlit, texto) para el estado del MCP."""
+    cuando = f" (según el agente, {momento})" if momento else ""
+    if not modo:
+        return "info", ("**Estado del MCP: desconocido.** Todavía no hay respuestas del agente en el registro. Al "
+                        "**Enviar al agente**, Claude consulta el modo con `get_access_mode` y la app lo muestra acá.")
+    if es_solo_lectura(modo):
+        return "info", (f"**Estado del MCP: solo lectura** (`{modo}`){cuando}. Claude valida las órdenes y te muestra "
+                        "el resultado, pero no puede ejecutar. Para ejecutar, cambiá el modo de acceso del MCP a "
+                        "operación (lo decidís vos, en IOL).")
+    return "warning", (f"**Estado del MCP: puede operar** (`{modo}`){cuando}. Las órdenes que confirmes se ejecutan "
+                       "de verdad en IOL. Claude igual valida primero y ejecuta solo lo que confirmás, una por una.")
