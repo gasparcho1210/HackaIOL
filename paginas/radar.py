@@ -11,7 +11,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from noticias.fuentes import cargar_lista_blanca, pesos_por_nivel
+from noticias.fuentes import cargar_lista_blanca, factor_paywall, pesos_por_nivel
 from noticias.radar import ConfigRadar, armar_radar, leer_snapshot, texto_seguro, url_segura
 
 DATOS = Path(__file__).parent.parent / "datos" / "noticias"
@@ -19,6 +19,8 @@ VERDE, ROJO, GRIS, AZUL = "#16a34a", "#dc2626", "#9ca3af", "#2563eb"
 COLOR_IMPACTO = alt.Scale(domain=["positivo", "neutro", "negativo"], range=[VERDE, GRIS, ROJO])
 LISTA = cargar_lista_blanca()
 PESOS = pesos_por_nivel(LISTA)
+FACTOR_PAYWALL = factor_paywall(LISTA)
+CON_PAYWALL = sorted(f.nombre for f in LISTA.values() if f.paywall)
 NOMBRE_NIVEL = {1: "Fuentes primarias y cables", 2: "Agencias y prensa financiera", 3: "Plataformas y brókers"}
 EJEMPLOS_NIVEL = {1: "SEC EDGAR, CNV, BYMA, BCRA, Fed, PR Newswire, Business Wire, GlobeNewswire, prensa de cada empresa",
                   2: "Reuters, Bloomberg, Bloomberg Línea, Dow Jones, AP, FT, WSJ, Nikkei Asia, Barron's",
@@ -29,6 +31,10 @@ COLOR_NIVEL = alt.Scale(domain=["N1", "N2", "N3", "Fuera de lista"], range=["#1d
 
 def pct(x: float) -> str:
     return f"{x:.1%}".replace(".", ",")
+
+
+def coma(x: float, dec: int = 2) -> str:
+    return f"{x:.{dec}f}".replace(".", ",")
 
 
 def num(x: float, dec: int = 2) -> str:
@@ -73,11 +79,16 @@ niveles = st.sidebar.multiselect(
     format_func=lambda k: f"N{k}: {NOMBRE_NIVEL[k]} (peso {PESOS.get(k, 0):.1f})".replace(".", ","),
     help="Nivel 1: SEC, CNV, BYMA, cables de prensa de las empresas. Nivel 2: Reuters, Bloomberg, FT, WSJ. "
          "Nivel 3: Yahoo Finance, Nasdaq, brókers. Cada noticia se multiplica por el peso de su nivel.")
+p_paywall = st.sidebar.slider(
+    "Peso de los medios con paywall", 0.1, 1.0, FACTOR_PAYWALL, 0.05,
+    help="De los medios que cobran por la nota completa (" + ", ".join(CON_PAYWALL) + ") el radar solo lee "
+         "el título y el resumen. Por eso su peso de nivel se multiplica por este número. 1 = sin castigo.")
 fuera_cuentan = st.sidebar.toggle("Contar fuentes fuera de la lista blanca", value=False,
                                   help="Por seguridad, las noticias de medios que no están en "
                                        "noticias/lista_blanca.json no suman al puntaje.")
 cfg = ConfigRadar(vida_media_dias=vida_media, umbral_alerta=umbral, peso_minimo_alerta=peso_min,
-                  solo_lista_blanca=not fuera_cuentan, niveles_que_cuentan=tuple(niveles))
+                  solo_lista_blanca=not fuera_cuentan, niveles_que_cuentan=tuple(niveles),
+                  factor_paywall=p_paywall)
 radar = armar_radar(snap, cfg)
 
 # ---------- Encabezado ----------
@@ -123,8 +134,14 @@ with st.expander("🏷️ De qué nivel son las fuentes", expanded=True):
         "Las fuentes se ordenan por **distancia al dato**. El **nivel 1** publica el hecho tal cual (la SEC, la CNV, "
         "el comunicado de la empresa). El **nivel 2** son agencias que lo cuentan con poca opinión (Reuters, "
         "Bloomberg). El **nivel 3** son plataformas y brókers, que agregan análisis y suelen ser optimistas. "
-        "Por eso una noticia de nivel 3 pesa la mitad que una de nivel 1. Los diarios generalistas no entran."
+        "Por eso una noticia de nivel 3 pesa la mitad que una de nivel 1. Los diarios generalistas no entran.\n\n"
+        "🔒 Los medios con **paywall** cobran por la nota completa: el radar solo lee su título y su resumen. "
+        f"Por eso su peso se multiplica por **{coma(p_paywall)}** (se cambia en la barra lateral). "
+        f"Ejemplo: Bloomberg es nivel 2, así que pesa 0,8 × {coma(p_paywall)} = {coma(0.8 * p_paywall)}."
     )
+    n_pay = sum(n.paywall for n in radar.noticias)
+    if n_pay:
+        st.caption(f"{n_pay} de {len(radar.noticias)} noticias son de medios con paywall.")
     df_niv = pd.DataFrame([{"Nivel": f"N{n.nivel}" if n.nivel else "Fuera de lista",
                             "Cuenta": "cuenta" if n.cuenta else "no cuenta"} for n in radar.noticias])
     if not df_niv.empty:
@@ -138,7 +155,9 @@ with st.expander("🏷️ De qué nivel son las fuentes", expanded=True):
             tooltip=["Nivel", "Cuenta", alt.Tooltip("count():Q", title="Noticias")])
         st.altair_chart(barras_niv.properties(height=alt.Step(30)), width="stretch")
     st.dataframe(pd.DataFrame([{"Nivel": f"N{k}", "Qué es": NOMBRE_NIVEL[k], "Peso": PESOS.get(k, 0),
-                                "Ejemplos": EJEMPLOS_NIVEL[k]}
+                                "Ejemplos": EJEMPLOS_NIVEL[k],
+                                "Con paywall (peso × p)": ", ".join(sorted(f.nombre for f in LISTA.values()
+                                                                           if f.nivel == k and f.paywall)) or "—"}
                                for k in (1, 2, 3)]),
                  hide_index=True, width="stretch",
                  column_config={"Peso": st.column_config.NumberColumn(format="%.1f")})
@@ -260,12 +279,14 @@ for n in radar.noticias:
         if n.sospechosa:
             st.error("⛔ Posible prompt injection: el texto parece dar órdenes. No cuenta para el puntaje. "
                      "Leela con cuidado y no le pidas a ningún agente que haga lo que dice.")
-        st.markdown(f"{ICONO[n.impacto]} `{ICONO_NIVEL[n.nivel]}` **{texto_seguro(n.titulo)}**")
+        pay = " `🔒 paywall`" if n.paywall else ""
+        st.markdown(f"{ICONO[n.impacto]} `{ICONO_NIVEL[n.nivel]}`{pay} **{texto_seguro(n.titulo)}**")
         antig = f"{n.factor_tiempo:.2f}".replace(".", ",")
-        peso_n = f"{n.peso_nivel:.1f}".replace(".", ",")
+        peso_n = coma(n.peso_nivel)
         meta = (f"{', '.join(n.tickers)} · {n.fecha:%d/%m/%Y} · {texto_seguro(n.fuente)}"
                 f"{' · fuente oficial' if n.oficial else ''} · impacto {n.impacto}, intensidad {n.intensidad}/3 · "
-                f"peso por antigüedad {antig} · peso del nivel {peso_n}")
+                f"peso por antigüedad {antig} · peso del nivel {peso_n}"
+                + (" (con el castigo por paywall: solo se leyó título y resumen)" if n.paywall else ""))
         st.caption(meta)
         if n.otras_fuentes:
             st.caption("También en: " + ", ".join(texto_seguro(f) for f in n.otras_fuentes))
@@ -313,7 +334,10 @@ with st.expander("📐 Fórmulas que usa el radar"):
     st.latex(r"f_i = 2^{-\,\text{edad}_i / T_{1/2}}")
     st.markdown("Peso del nivel de la fuente: $w_1 = 1$, $w_2 = 0{,}8$, $w_3 = 0{,}5$ (se cambian en "
                 "noticias/lista\\_blanca.json). Señal final de la noticia:")
-    st.latex(r"s_i' = s_i \cdot f_i \cdot w_{\text{nivel}(i)}")
+    st.latex(r"s_i' = s_i \cdot f_i \cdot w_{\text{nivel}(i)} \cdot p_i, \qquad "
+             r"p_i = \begin{cases} p & \text{si el medio tiene paywall} \\ 1 & \text{si no} \end{cases}")
+    st.markdown(f"Hoy $p = {coma(p_paywall).replace(',', '{,}')}$: de los medios con paywall solo se lee "
+                "el título y el resumen.")
     st.markdown("Puntaje del activo $t$ (suma de sus noticias, limitado a $[-1, 1]$):")
     st.latex(r"S_t = \min\!\left(1,\ \max\!\left(-1,\ \sum_{i \in t} s_i'\right)\right)")
     st.markdown("Impacto en la cartera, con $w_t$ el peso del activo, e índice de la cartera:")

@@ -58,11 +58,12 @@ class Candidata:
     fuente: str
     dominio: str
     nivel: int               # 1 = fuente primaria, 2 = agencia, 3 = plataforma o bróker
-    peso_nivel: float        # w del nivel (1,0 / 0,8 / 0,5 por defecto)
+    peso_nivel: float        # w del nivel (1,0 / 0,8 / 0,5 por defecto), ya multiplicado por el factor de paywall
     titulo: str
     url: str
     resumen: str = ""        # el resumen que publica el propio medio en su RSS o API (puede estar vacío)
     otras_fuentes: list[str] = field(default_factory=list)
+    paywall: bool = False    # el medio cobra por la nota completa: solo se leyó título y resumen
 
     @property
     def oficial(self) -> bool:
@@ -88,10 +89,17 @@ class Fuente:
     peso: float
     solo_rutas: tuple[str, ...] = ()      # si hay, solo pasan URLs con estas rutas
     excluir_rutas: tuple[str, ...] = ()   # rutas que no pasan (opinión, por ejemplo)
+    paywall: bool = False                 # cobra por la nota completa: solo se lee título y resumen
+    factor_paywall: float = 1.0           # p: multiplica el peso si hay paywall
 
     @property
     def oficial(self) -> bool:
         return self.nivel == 1
+
+    def peso_efectivo(self, factor_paywall: float | None = None) -> float:
+        """w_nivel, o w_nivel * p si el medio tiene paywall. `factor_paywall` reemplaza al de la lista."""
+        p = self.factor_paywall if factor_paywall is None else factor_paywall
+        return self.peso * (p if self.paywall else 1.0)
 
 
 # ---------- Lista blanca ----------
@@ -99,6 +107,9 @@ class Fuente:
 def cargar_lista_blanca(path: Path | str = LISTA_BLANCA) -> dict[str, Fuente]:
     """{dominio: Fuente}. Cada fuente sabe su nivel, el peso del nivel y sus reglas de ruta."""
     datos = json.loads(Path(path).read_text(encoding="utf-8"))
+    factor = float(datos.get("factor_paywall", 1.0))
+    if not 0 < factor <= 1:
+        raise ValueError("factor_paywall tiene que estar entre 0 y 1")
     lista: dict[str, Fuente] = {}
     for nivel, grupo in datos["niveles"].items():
         peso = float(grupo["peso"])
@@ -111,12 +122,16 @@ def cargar_lista_blanca(path: Path | str = LISTA_BLANCA) -> dict[str, Fuente]:
             if dominio in lista:
                 raise ValueError(f"{dominio} está en dos niveles")
             lista[dominio] = Fuente(valor["nombre"], int(nivel), peso, tuple(valor.get("solo_rutas", ())),
-                                    tuple(valor.get("excluir_rutas", ())))
+                                    tuple(valor.get("excluir_rutas", ())), bool(valor.get("paywall", False)), factor)
     return lista
 
 
 def pesos_por_nivel(lista: dict[str, Fuente]) -> dict[int, float]:
     return {f.nivel: f.peso for f in lista.values()}
+
+
+def factor_paywall(lista: dict[str, Fuente]) -> float:
+    return next((f.factor_paywall for f in lista.values()), 1.0)
 
 
 def host_de(url_o_host: str) -> str:
@@ -388,7 +403,7 @@ def filtrar_y_deduplicar(items_por_ticker: dict[str, list[dict]], lista: dict[st
     """Deja solo fuentes de la lista blanca y de los últimos `dias`, y junta las repetidas.
 
     Si la misma noticia aparece en varios medios queda una sola: primero la de mejor nivel (1 antes que 3),
-    y entre iguales la más vieja (la que la publicó primero). Los otros medios quedan en `otras_fuentes`.
+    a igual nivel la que no tiene paywall (se puede leer entera), y después la más vieja (la que la publicó primero). Los otros medios quedan en `otras_fuentes`.
     Si la misma noticia sale para dos tickers, queda una con los dos tickers.
     Dos notas son la misma si los títulos se parecen (`similares`), salen con 1 día o menos de diferencia
     y son de medios distintos (un medio no publica dos veces la misma nota; y dos 8-K de la SEC
@@ -417,8 +432,9 @@ def filtrar_y_deduplicar(items_por_ticker: dict[str, list[dict]], lista: dict[st
                 est["viejas_o_sin_fecha"] += 1
                 continue
             dominio = host_de(it.get("dominio") or it.get("url", ""))
-            nueva = Candidata([ticker], fecha, fuente.nombre, dominio, fuente.nivel, fuente.peso,
-                              it.get("titulo", ""), it.get("url", ""), it.get("resumen", "") or "")
+            nueva = Candidata([ticker], fecha, fuente.nombre, dominio, fuente.nivel, fuente.peso_efectivo(),
+                              it.get("titulo", ""), it.get("url", ""), it.get("resumen", "") or "",
+                              paywall=fuente.paywall)
             ignorar = set(palabras_busqueda[ticker])
             igual = next((c for c in candidatas
                           if c.dominio != nueva.dominio
@@ -432,9 +448,10 @@ def filtrar_y_deduplicar(items_por_ticker: dict[str, list[dict]], lista: dict[st
             est["duplicadas"] += 1
             if ticker not in igual.tickers:
                 igual.tickers.append(ticker)
-            if (nueva.nivel, nueva.fecha) < (igual.nivel, igual.fecha):  # la nueva es mejor: se queda ella
+            # La nueva es mejor si tiene mejor nivel; a igual nivel, si no tiene paywall; después, si salió antes.
+            if (nueva.nivel, nueva.paywall, nueva.fecha) < (igual.nivel, igual.paywall, igual.fecha):
                 otras = [igual.fuente, *igual.otras_fuentes]
-                for k in ("fecha", "fuente", "dominio", "nivel", "peso_nivel", "titulo", "url"):
+                for k in ("fecha", "fuente", "dominio", "nivel", "peso_nivel", "titulo", "url", "paywall"):
                     setattr(igual, k, getattr(nueva, k))
                 igual.resumen = nueva.resumen or igual.resumen
                 igual.otras_fuentes = [f for f in otras if f != nueva.fuente]

@@ -48,6 +48,34 @@ def test_diarios_generalistas_afuera(dominio):
     assert en_lista_blanca(f"https://www.{dominio}/economia/nota", LISTA) is None
 
 
+def test_paywall():
+    assert fuentes.factor_paywall(LISTA) == 0.7
+    for d in ("bloomberg.com", "ft.com", "wsj.com", "barrons.com", "reuters.com", "seekingalpha.com"):
+        assert LISTA[d].paywall, d
+    for d in ("sec.gov", "businesswire.com", "bloomberglinea.com", "apnews.com", "finance.yahoo.com"):
+        assert not LISTA[d].paywall, d
+    assert LISTA["bloomberg.com"].peso_efectivo() == pytest.approx(0.8 * 0.7)
+    assert LISTA["bloomberg.com"].peso_efectivo(1.0) == 0.8      # sin castigo
+    assert LISTA["apnews.com"].peso_efectivo(0.3) == 0.8         # sin paywall no cambia
+
+
+def test_factor_paywall_mal_armado(tmp_path):
+    archivo = tmp_path / "lista.json"
+    archivo.write_text(json.dumps({"factor_paywall": 0, "niveles": {}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="factor_paywall"):
+        cargar_lista_blanca(archivo)
+
+
+def test_a_igual_nivel_gana_la_que_no_tiene_paywall():
+    items = {"AAPL": [
+        _it("Apple beats estimates as iPhone sales hit record", "bloomberg.com", "2026-12-03"),
+        _it("Apple beats estimates as iPhone sales hit record", "apnews.com", "2026-12-04"),
+    ]}
+    cands, _ = filtrar_y_deduplicar(items, LISTA, HOY, 30, {"AAPL": '"Apple" AAPL'})
+    assert len(cands) == 1 and cands[0].fuente == "AP" and not cands[0].paywall
+    assert cands[0].otras_fuentes == ["Bloomberg"] and cands[0].peso_nivel == 0.8
+
+
 def test_pesos_por_nivel():
     assert fuentes.pesos_por_nivel(LISTA) == {1: 1.0, 2: 0.8, 3: 0.5}
     assert all(LISTA[d].oficial for d in ("sec.gov", "cnv.gov.ar", "byma.com.ar", "businesswire.com"))
@@ -210,7 +238,8 @@ def test_filtra_por_lista_ruta_y_fecha():
     cands, est = filtrar_y_deduplicar(items, LISTA, HOY, 30, {"AAPL": '"Apple" AAPL'})
     assert est["fuera_de_lista"] == 2   # la opinión de Seeking Alpha y el dominio falso
     assert [(c.fuente, c.nivel, c.peso_nivel) for c in cands] == [
-        ("Yahoo Finance", 3, 0.5), ("Seeking Alpha", 3, 0.5), ("Business Wire", 1, 1.0)]
+        ("Yahoo Finance", 3, 0.5), ("Seeking Alpha", 3, pytest.approx(0.35)), ("Business Wire", 1, 1.0)]
+    assert [c.paywall for c in cands] == [False, True, False]   # Seeking Alpha: 0,5 x 0,7
     assert est["nivel_1"] == 1 and est["nivel_3"] == 2
     assert cands[2].oficial and cands[0].resumen
 
