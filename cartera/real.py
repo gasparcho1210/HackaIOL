@@ -154,11 +154,6 @@ def efectiva(modo: str, real: CarteraReal | None) -> CarteraReal | None:
     return real if real is not None and not real.vacia else None
 
 
-def modo_actual(estado: dict) -> str:
-    """'real' o 'ejemplo': la cartera que se está usando (después de resolver 'auto')."""
-    return "real" if estado.get(CLAVE_EFECTIVA) is not None else "ejemplo"
-
-
 def real_activa(estado: dict) -> CarteraReal | None:
     return estado.get(CLAVE_EFECTIVA)
 

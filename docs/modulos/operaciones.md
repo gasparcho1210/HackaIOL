@@ -2,8 +2,8 @@
 
 # Módulo: operaciones (Operar con el agente)
 
-> **Estado:** ✅ v0.2: el botón **Enviar al agente** llama a Claude Code solo, sin copiar y pegar. MCP en solo lectura:
-> Claude valida, no ejecuta.
+> **Estado:** ✅ v0.2: el botón **Enviar al agente** llama a Claude Code solo, sin copiar y pegar. Con el MCP en
+> solo lectura, Claude valida y no ejecuta; en modo operación, ejecuta cada orden que confirmás.
 
 Página **🤖 Operar con el agente** (`paginas/operaciones.py`), código en `operaciones/`.
 
@@ -98,6 +98,9 @@ Una sola vez, en la compu donde corre la app:
 
 3. Abrí `claude`, escribí `/mcp`, elegí `iol` y entrá a IOL (login, 2FA si lo tenés y **modo de acceso**). Para
    probar, dejalo en solo lectura.
+   **Dónde busca la app a Claude Code:** la variable `CLAUDE_BIN` (si apunta a un archivo que existe), el comando
+   `claude` del PATH y, en Windows, el `claude.exe` más nuevo que trae la app de escritorio de Claude
+   (`%LOCALAPPDATA%\Claude-Data\…\claude-code\…`). `iniciar.bat` hace la misma búsqueda y avisa qué encontró.
 4. Comprobá: `claude mcp get iol` tiene que decir *Connected*. En la app, el botón **Comprobar conexión** (en
    *Cómo conectar el agente*) hace lo mismo.
 

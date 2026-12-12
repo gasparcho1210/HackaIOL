@@ -4,11 +4,11 @@
 
 | Medida | Para qué sirve | Estado |
 |---|---|---|
-| MCP en modo **solo lectura** | Nada se ejecuta sin el usuario | ✅ activo |
-| El código solo **propone** | Separar decisión de ejecución | ✅ |
+| Modo de acceso del MCP (**solo lectura** u **operación**) lo elige el usuario en IOL | En solo lectura nada se ejecuta; en operación, solo lo que el usuario confirma | ✅ (la página *Operar* muestra el modo que informó `get_access_mode`) |
+| Los análisis solo **proponen** | Separar decisión de ejecución: solo *Operar con el agente* puede ejecutar | ✅ |
 | Validar antes de operar | Ver costo y resultado | ✅ (`validate_*`) |
 | Reserva mínima y tope por operación | Acotar el daño de un error | ✅ (`Config`) |
-| Lista de instrumentos permitidos | Evitar compras de acciones o bonos | ✅ (`TIPOS_FCI_PERMITIDOS`) |
+| Gestor de liquidez: solo FCI money market y caución | Que la plata quieta no termine en acciones o bonos | ✅ (`TIPOS_FCI_PERMITIDOS`) |
 | Agente de noticias separado y en solo lectura | Cortar el camino de un prompt injection | ✅ (ver abajo) |
 | Detector de texto que da órdenes en noticias | Marcar y descartar notas sospechosas | ✅ (`es_sospechosa`) |
 | Texto de la web escapado en la app | Que una nota no meta links, HTML o fórmulas | ✅ (`texto_seguro`, `url_segura`) |
@@ -25,13 +25,17 @@
 | Modo autónomo apagado por defecto, con advertencia y límites | Que el usuario decida con los riesgos a la vista | ✅ |
 | El agente que opera no lee noticias | Cortar el camino de un prompt injection hasta una orden | ✅ (`test_ningun_texto_de_noticias_llega_al_pedido`) |
 | Registro de cada pedido y su resultado | Auditoría | ✅ (`datos/operaciones/registro.jsonl`, fuera de git) |
+| La app escucha solo en la compu (`localhost`) | Que nadie de la red local pueda abrirla y mandar órdenes | ✅ (`iniciar.bat` / `iniciar.sh` usan `--server.address localhost`) |
+| Snapshots nuevos de la cartera real fuera de git | Que las tenencias y el saldo de la cuenta no terminen en GitHub | ✅ (`datos/cartera/snapshot_*.json` en `.gitignore`; los del demo ya estaban en el repo) |
 
 ## Plan de habilitación
-1. Solo lectura: el gestor propone y el usuario ejecuta en IOL. **(Hoy: el MCP está en solo lectura.)**
+1. Solo lectura: el gestor propone y el usuario ejecuta en IOL.
 2. Modo operación **con confirmación** de cada orden: lo arma la página *Operar con el agente*.
 3. Ejecución automática, solo dentro de límites: el modo autónomo de esa página, apagado por defecto.
 
-El paso de 1 a 2 lo hace **el usuario**, cambiando el modo de acceso del MCP. La app y los prompts nunca lo cambian.
+Hoy están armados los tres pasos. En qué paso está la cuenta depende del modo de acceso del MCP: el paso de 1 a 2 lo
+hace **el usuario**, cambiando ese modo en IOL. La app y los prompts nunca lo cambian (`update_access_mode` no está
+en ninguna lista de herramientas permitidas).
 
 ## Prompt injection
 

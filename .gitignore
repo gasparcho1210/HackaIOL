@@ -11,3 +11,5 @@ datos/notificaciones/*.tmp
 datos/operaciones/
 datos/notificaciones/automatico.json
 datos/notificaciones/envio_automatico.log*
+# Cartera real: los snapshots nuevos quedan solo en tu compu (los del demo ya están en el repo).
+datos/cartera/snapshot_*.json

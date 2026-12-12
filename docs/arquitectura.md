@@ -11,8 +11,10 @@ El patrón es el mismo en todos los módulos:
 3. El **código Python procesa** ese snapshot. Este código tiene tests y **no llama a ninguna API de IOL**.
 4. La **app Streamlit** muestra el resultado.
 
-El código no opera: el gestor propone y dice con qué herramienta validar; el radar solo dice qué leer primero;
-balances solo calcula ratios.
+Los análisis no operan: el gestor propone y dice con qué herramienta validar; el radar solo dice qué leer primero;
+balances solo calcula ratios. La única parte que puede terminar en una orden es *Operar con el agente*: le pasa el
+pedido a Claude Code (`claude -p`) y cada orden se ejecuta recién cuando el usuario la confirma
+([operaciones.md](modulos/operaciones.md)).
 
 ```mermaid
 flowchart LR
@@ -140,6 +142,9 @@ Los tests no usan la red: los RSS y las respuestas de las APIs salen de archivos
 | `test_notificaciones.py` | Alertas, números E.164 y chats de Telegram, filtros, anti-spam, modo demo sin red y que no se filtren tokens |
 | `test_automatico.py` | `enviar_alertas.py`: sin config no manda, un error se reintenta, códigos de salida, log sin datos personales y archivos fuera de git |
 | `test_operaciones.py` | Controles del pedido, recomendaciones, modo autónomo y que ningún texto de noticias llegue al pedido |
+| `test_agente_cli.py` | Llamadas a Claude Code: herramientas permitidas en cada paso (validar no ejecuta, nadie cambia el modo de acceso), DDJJ solo con el OK del usuario, links solo de IOL y mensajes de error claros |
+| `test_tenencias.py`, `test_diversificacion.py` | Gráficos de tenencias y riesgo por diversificación del resumen |
+| `test_paginas.py` | Humo: las 6 páginas abren sin errores, con la cartera real y con la de ejemplo (sin llamar a Claude Code) |
 
 ## Cómo documentar un cambio
 

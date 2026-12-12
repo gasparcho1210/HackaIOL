@@ -135,8 +135,3 @@ def recomendar(fuentes: Fuentes, perm: Permitidos, saldo: float, lim: Limites | 
                            .replace(".", ",", 1)],
                 ["resumen", "balances"], "baja"))
     return sorted(out, key=lambda r: (r.orden is None, {"alta": 0, "media": 1, "baja": 2}[r.prioridad], r.activo))
-
-
-def no_operar(perm: Permitidos) -> list[tuple[str, str]]:
-    """Activos bloqueados y el motivo, para mostrarlos junto a las recomendaciones."""
-    return sorted(perm.bloqueados.items())

@@ -116,6 +116,40 @@ def test_errores_pasan_al_flujo_del_prompt(falso, kw, texto):
         ac.validar(pedido(CAU))
 
 
+def test_claude_code_sin_sesion_da_un_mensaje_claro(falso):
+    falso(stdout=json.dumps({"type": "result", "subtype": "success", "is_error": True,
+                             "result": "Authentication error · Claude Code isn't signed in"}))
+    with pytest.raises(ac.AgenteNoDisponible, match="no tiene la sesión iniciada") as e:
+        ac.leer_portfolio()
+    assert "(success)" not in str(e.value)
+
+
+def test_claude_bin_que_no_existe_cuenta_como_sin_claude_code(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLAUDE_BIN", str(tmp_path / "no_existe"))
+    assert ac.binario() is None
+    exe = tmp_path / "claude"
+    exe.write_text("")
+    monkeypatch.setenv("CLAUDE_BIN", str(exe))
+    assert ac.binario() == str(exe)
+
+
+def test_ninguna_llamada_puede_cambiar_el_modo_de_acceso():
+    todas = ac.LECTURA + ac.VALIDACION + [ac.DDJJ_LEER, ac.DDJJ_ACEPTAR, "get_portfolio"] + list(ac.EJECUTAR.values())
+    assert "update_access_mode" not in todas
+
+
+def test_encuentra_el_claude_de_la_app_de_escritorio(tmp_path):
+    assert ac.claude_de_escritorio(str(tmp_path)) is None
+    viejo = tmp_path / "Claude-Data/x/claude-code/1.0/win32-x64/claude.exe"
+    nuevo = tmp_path / "Claude-Data/x/claude-code/2.0/win32-x64/claude.exe"
+    for i, p in enumerate((viejo, nuevo)):
+        p.parent.mkdir(parents=True)
+        p.write_text("")
+        import os
+        os.utime(p, (1000 + i, 1000 + i))
+    assert ac.claude_de_escritorio(str(tmp_path)) == str(nuevo)
+
+
 def test_sin_claude_code(monkeypatch):
     monkeypatch.setattr(ac, "binario", lambda: None)
     with pytest.raises(ac.AgenteNoDisponible):

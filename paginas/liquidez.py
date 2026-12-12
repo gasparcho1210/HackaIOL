@@ -77,11 +77,10 @@ except (ValueError, UnicodeDecodeError) as e:  # json.JSONDecodeError es un Valu
 
 # Con la cartera real activa, el saldo sale de get_portfolio (más nuevo que el del snapshot del gestor).
 real = real_activa(st.session_state)
-if real is not None and real.balances and real.saldo_ars is not None:
+saldo_de_real = real is not None and bool(real.balances) and real.saldo_ars is not None
+if saldo_de_real:
     snap = {**snap, "get_balance": real.balances}
     saldo_real = real.saldo_ars
-    st.caption(f"Saldo de tu cartera real (get_portfolio, {real.cuando}): {pesos(saldo_real)}. Las tasas y los FCI "
-               "son del snapshot del gestor.")
 
 # ---------- Parámetros ----------
 st.sidebar.header("2. Tu plata")
@@ -122,8 +121,15 @@ def alcanzable(o) -> bool:
 st.title("💸 Gestor de liquidez")
 momento = " ".join(x for x in (snap.get("fecha"), f"{snap['hora']} hs" if snap.get("hora") else None) if x) or "?"
 st.caption(f"Datos del MCP de IOL del {momento} (hora de Buenos Aires). "
-           "Este gestor **solo propone**: no ejecuta operaciones.")
-if snap.get("nota"):
+           "Este gestor **solo propone**: para ejecutar, usá *Operar con el agente*.")
+if saldo_de_real:
+    # El saldo sale de la cartera real; la nota del snapshot habla del saldo viejo, así que va aparte.
+    st.info(f"**Saldo de tu cartera real** (get_portfolio, {real.cuando}): **{pesos(saldo_real)}**. Las tasas de "
+            "caución y los FCI son del snapshot del gestor.", icon="💼")
+    if snap.get("nota"):
+        with st.expander("Nota del snapshot del gestor (su saldo ya no se usa)"):
+            st.caption(snap["nota"])
+elif snap.get("nota"):
     st.info(snap["nota"])
 
 if prop.elegida is None:
@@ -139,7 +145,8 @@ c3.metric("TNA / TEA", pct(prop.elegida.tna), f"TEA {pct(prop.elegida.tea)}", de
 c4.metric("Ganancia por día", pesos(prop.ganancia_diaria), f"{pesos(ganancia(prop.monto, prop.elegida.tna, 30))} en 30 días",
           delta_color="off", delta_arrow="off")
 st.success(f"**Por qué:** {prop.motivo}  \n**Siguiente paso:** validar con `{prop.herramienta_validacion}` "
-           "y ejecutar vos en IOL.")
+           "y ejecutar. Lo podés hacer con el agente (la propuesta aparece en *Recomendaciones*) o a mano en IOL.")
+st.page_link("paginas/operaciones.py", label="Hacerlo con el agente: Operar con el agente", icon="🤖")
 
 # ---------- Tabla de todos los FCI ----------
 st.subheader("Comparación de instrumentos")
