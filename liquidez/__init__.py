@@ -1,1 +1,1 @@
-"""Gestor de liquidez ociosa sobre el MCP de IOL."""
+"""Gestor de liquidez sobre el MCP de IOL."""

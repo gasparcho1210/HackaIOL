@@ -12,7 +12,7 @@ from .gestor import Config, proponer
 
 
 def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(description="Gestor de liquidez ociosa (solo propone, no opera)")
+    p = argparse.ArgumentParser(description="Gestor de liquidez (solo propone, no opera)")
     p.add_argument("snapshot")
     p.add_argument("--monto", type=float, help="simular con este saldo en vez del real")
     p.add_argument("--reserva", type=float, default=0.0)
