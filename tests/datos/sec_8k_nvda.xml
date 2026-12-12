@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>NVIDIA CORP  (0001045810)</title>
+  <entry>
+    <category label="form type" scheme="https://www.sec.gov/" term="8-K" />
+    <id>urn:tag:sec.gov,2008:accession-number=0001045810-26-000100</id>
+    <link href="https://www.sec.gov/Archives/edgar/data/1045810/000104581026000100/0001045810-26-000100-index.htm" rel="alternate" type="text/html" />
+    <summary type="html">&lt;b&gt;Filed:&lt;/b&gt; 2026-12-09 &lt;b&gt;AccNo:&lt;/b&gt; 0001045810-26-000100  &lt;b&gt;Size:&lt;/b&gt; 142 KB&lt;br&gt;Item 5.02: Departure of Directors or Certain Officers; Election of Directors</summary>
+    <title>8-K  - Current report</title>
+    <updated>2026-12-09T16:39:34-05:00</updated>
+  </entry>
+  <entry>
+    <category label="form type" scheme="https://www.sec.gov/" term="8-K" />
+    <id>urn:tag:sec.gov,2008:accession-number=0001045810-26-000088</id>
+    <link href="https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/0001045810-26-000088-index.htm" rel="alternate" type="text/html" />
+    <summary type="html">&lt;b&gt;Filed:&lt;/b&gt; 2026-11-17 &lt;b&gt;AccNo:&lt;/b&gt; 0001045810-26-000088  &lt;b&gt;Size:&lt;/b&gt; 300 KB&lt;br&gt;Item 2.02: Results of Operations and Financial Condition&lt;br&gt;Item 9.01: Financial Statements and Exhibits</summary>
+    <title>8-K  - Current report</title>
+    <updated>2026-11-17T16:20:00-05:00</updated>
+  </entry>
+</feed>

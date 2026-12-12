@@ -58,7 +58,12 @@ vida_media = st.sidebar.slider("Vida media de una noticia (días)", 1, 60, 14,
                                help="Después de estos días, una noticia pesa la mitad.")
 umbral = st.sidebar.slider("Alerta si el puntaje del activo es menor o igual a", -1.0, 0.0, -0.4, 0.05)
 peso_min = st.sidebar.slider("…y el activo pesa al menos (%)", 0, 30, 5) / 100
-cfg = ConfigRadar(vida_media_dias=vida_media, umbral_alerta=umbral, peso_minimo_alerta=peso_min)
+st.sidebar.header("3. Fuentes")
+fuera_cuentan = st.sidebar.toggle("Contar fuentes fuera de la lista blanca", value=False,
+                                  help="Por seguridad, las noticias de medios que no están en "
+                                       "noticias/lista_blanca.json no suman al puntaje.")
+cfg = ConfigRadar(vida_media_dias=vida_media, umbral_alerta=umbral, peso_minimo_alerta=peso_min,
+                  solo_lista_blanca=not fuera_cuentan)
 radar = armar_radar(snap, cfg)
 
 # ---------- Encabezado ----------
@@ -76,6 +81,25 @@ for aviso in radar.avisos:
 if not radar.activos:
     st.warning("La cartera del snapshot está vacía.")
     st.stop()
+
+# ---------- Cómo se buscaron las noticias ----------
+if busq := snap.get("busqueda"):
+    with st.expander("🔎 Cómo se buscaron estas noticias"):
+        st.markdown(
+            f"**Método:** {texto_seguro(busq.get('metodo', ''))}. Primero se leen todas las notas de los RSS. "
+            "Después quedan solo las de medios de la **lista blanca**, se juntan las repetidas (la misma noticia "
+            "en varios medios cuenta una vez) y, al final, Claude elige las relevantes y las clasifica."
+        )
+        pasos = [("Leídas", busq.get("leidas")), ("En la lista blanca", busq.get("en_lista")),
+                 ("Sin duplicados", busq.get("candidatas")), ("Elegidas por Claude", busq.get("elegidas"))]
+        df_emb = pd.DataFrame([{"Paso": f"{i + 1}. {nombre}", "Notas": v} for i, (nombre, v) in enumerate(pasos)
+                               if isinstance(v, int)])
+        if not df_emb.empty:
+            emb = alt.Chart(df_emb).mark_bar(color=AZUL).encode(
+                y=alt.Y("Paso:N", sort=None, title=None, axis=alt.Axis(labelLimit=250)),
+                x=alt.X("Notas:Q", title="Cantidad de notas"),
+                tooltip=["Paso", "Notas"])
+            st.altair_chart(emb + emb.mark_text(align="left", dx=4).encode(text="Notas:Q"), width="stretch")
 
 # ---------- Resumen ----------
 st.markdown(
@@ -161,7 +185,7 @@ st.caption("Cada punto es una noticia. El tamaño es la intensidad; los puntos m
            "y pesan menos en el puntaje.")
 filas_n = [{"Fecha": n.fecha, "Ticker": t, "Impacto": n.impacto, "Intensidad": n.intensidad,
             "Peso por antigüedad": n.factor_tiempo, "Título": n.titulo, "Fuente": n.fuente}
-           for n in radar.noticias if not n.sospechosa for t in n.tickers]
+           for n in radar.noticias if n.cuenta for t in n.tickers]
 if filas_n:
     tl = alt.Chart(pd.DataFrame(filas_n)).mark_circle().encode(
         x=alt.X("Fecha:T", title=None, axis=alt.Axis(format="%d/%m")),
@@ -195,6 +219,11 @@ for n in radar.noticias:
                 f"{' · fuente oficial' if n.oficial else ''} · impacto {n.impacto}, intensidad {n.intensidad}/3 · "
                 f"peso por antigüedad {antig}")
         st.caption(meta)
+        if n.otras_fuentes:
+            st.caption("También en: " + ", ".join(texto_seguro(f) for f in n.otras_fuentes))
+        if not n.en_lista_blanca:
+            st.warning(f"Fuente fuera de la lista blanca ({texto_seguro(n.dominio or 'sin dominio')})."
+                       + (" No cuenta para el puntaje." if cfg.solo_lista_blanca else " Cuenta porque lo elegiste."))
         if n.resumen:
             st.markdown(texto_seguro(n.resumen))
         if n.revisar:

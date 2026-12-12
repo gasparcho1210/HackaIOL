@@ -85,14 +85,24 @@ Se abre en el navegador en http://localhost:8501.
 
 ![Radar de noticias](docs/img/radar.jpg)
 
+**Cómo se buscan las noticias:** búsqueda abierta pero filtrada por una **lista blanca** de fuentes.
+`python -m noticias.buscar` arma una consulta por tenencia (ticker + nombre), baja los RSS de Google Noticias
+(y los 8-K de la SEC para CEDEARs), deja solo medios de [`noticias/lista_blanca.json`](noticias/lista_blanca.json)
+(Ámbito, Infobae, El Cronista, La Nación, Reuters, Bloomberg, CNBC, CNV, BYMA, SEC y otros), junta la misma
+noticia publicada en varios medios y guarda las candidatas. Después Claude elige las relevantes y las clasifica.
+En la prueba del 12/12, de 724 notas quedaron 139 de la lista, 129 sin duplicados y Claude eligió 22.
+
 - **Barra lateral:** elegís el snapshot del radar o subís uno, la vida media de una noticia (cuántos días
-  tarda en pesar la mitad) y cuándo hay alerta (puntaje mínimo y peso mínimo del activo).
+  tarda en pesar la mitad), cuándo hay alerta (puntaje mínimo y peso mínimo del activo) y si cuentan las
+  fuentes fuera de la lista blanca (por defecto, no).
+- **Cómo se buscaron estas noticias:** el embudo de la búsqueda (leídas → en la lista → sin duplicados → elegidas).
 - **Resumen:** índice de la cartera (de −1 a +1) con un termómetro, activos en alerta, cantidad de noticias
   y de eventos próximos. Arriba, un aviso de seguridad y la nota del snapshot (por ejemplo, que la cartera es de ejemplo).
 - **Impacto en la cartera por activo:** barra = puntaje × peso. Rojo es negativo, verde positivo.
 - **Mapa de riesgo:** peso en la cartera contra puntaje de noticias. La zona roja es la zona de alerta.
 - **Tabla por activo**, **línea de tiempo** de noticias (los puntos viejos se ven más transparentes porque pesan menos)
-  y la **lista de noticias** con filtros, resumen, link y avisos ("conviene leerla" o "posible prompt injection").
+  y la **lista de noticias** con filtros, resumen, link, en qué otros medios salió y avisos ("conviene leerla",
+  "posible prompt injection" o "fuente fuera de la lista blanca").
 - **Agenda de eventos corporativos** de los próximos 30 días y las **fórmulas** en LaTeX.
 
 Detalle de las fórmulas y los controles en [noticias/README.md](noticias/README.md).
@@ -140,7 +150,8 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 python -m liquidez.cli datos/snapshot_2026-12-12_13h25.json --reserva 1000000          # saldo real del simulador
 python -m liquidez.cli datos/snapshot_2026-12-12_12h23.json --monto 1000000 --reserva 0 # saldo simulado
-python -m noticias.cli datos/noticias/snapshot_2026-12-12_13h15.json --vida-media 14
+python -m noticias.buscar datos/noticias/snapshot_2026-12-12_14h26.json             # busca noticias (RSS + lista blanca)
+python -m noticias.cli datos/noticias/snapshot_2026-12-12_14h26.json --vida-media 14
 ```
 
 ## Estructura

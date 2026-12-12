@@ -8,7 +8,8 @@ from noticias.radar import (ConfigRadar, armar_radar, clasificar_por_reglas, es_
                             leer_snapshot, pesos_cartera, senal_base, texto_seguro, url_segura)
 
 RAIZ = Path(__file__).parent.parent
-SNAP_TXT = (RAIZ / "datos" / "noticias" / "snapshot_2026-12-12_13h15.json").read_text(encoding="utf-8")
+SNAP_TXT = (RAIZ / "datos" / "noticias" / "snapshot_2026-12-12_14h26.json").read_text(encoding="utf-8")
+SNAP_VIEJO_TXT = (RAIZ / "datos" / "noticias" / "snapshot_2026-12-12_13h15.json").read_text(encoding="utf-8")
 
 
 def _snap(noticias, cartera=None, **extra):
@@ -18,7 +19,7 @@ def _snap(noticias, cartera=None, **extra):
 
 
 def _nota(ticker="AAA", impacto="negativo", intensidad=3, fecha="2026-12-12", titulo="Nota", resumen=""):
-    return {"tickers": [ticker], "fecha": fecha, "titulo": titulo, "resumen": resumen,
+    return {"tickers": [ticker], "fecha": fecha, "titulo": titulo, "resumen": resumen, "dominio": "infobae.com",
             "impacto": impacto, "intensidad": intensidad}
 
 
@@ -141,12 +142,39 @@ def test_el_radar_no_conoce_herramientas_de_operacion():
 # ---------- Snapshot real ----------
 
 def test_snapshot_de_ejemplo():
+    """Snapshot con noticias buscadas por RSS y filtradas por la lista blanca."""
     r = armar_radar(leer_snapshot(SNAP_TXT))
     assert len(r.activos) == 8
     assert sum(a.peso for a in r.activos) == pytest.approx(1)
-    assert r.activos[0].ticker == "NVDA" and r.activos[0].alerta
+    assert all(n.en_lista_blanca and n.cuenta for n in r.noticias)
+    assert r.activos[0].ticker == "MELI" and r.activos[0].alerta
+    assert r.activos[-1].ticker == "YPFD"
     assert [e.ticker for e in r.agenda] == ["KO"]
-    assert not any(n.sospechosa for n in r.noticias)
+    assert not r.avisos
+
+
+def test_fuentes_fuera_de_lista_no_cuentan_salvo_que_se_pida():
+    """El snapshot de las 13:15 se armó con búsqueda abierta: tiene fuentes fuera de la lista blanca."""
+    snap = leer_snapshot(SNAP_VIEJO_TXT)
+    r = armar_radar(snap)
+    fuera = [n for n in r.noticias if not n.en_lista_blanca]
+    assert {n.dominio for n in fuera} == {"heygotrade.com", "journalarta.com"}
+    assert not any(n.cuenta for n in fuera)
+    assert any("fuera de la lista blanca" in a for a in r.avisos)
+    nvda = next(a for a in r.activos if a.ticker == "NVDA")
+    assert nvda.n_noticias == 0 and nvda.puntaje == 0
+
+    r2 = armar_radar(snap, ConfigRadar(solo_lista_blanca=False))
+    nvda2 = next(a for a in r2.activos if a.ticker == "NVDA")
+    assert nvda2.n_noticias == 2 and nvda2.alerta
+
+
+def test_dominio_explicito_gana_al_del_link():
+    """Los links de Google Noticias son news.google.com: el radar usa el campo 'dominio' del medio."""
+    nota = _nota()
+    nota["url"] = "https://news.google.com/rss/articles/X"
+    r = armar_radar(_snap([nota]))
+    assert r.noticias[0].dominio == "infobae.com" and r.noticias[0].cuenta
 
 
 @pytest.mark.parametrize("roto, mensaje", [
