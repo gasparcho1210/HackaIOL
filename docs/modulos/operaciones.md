@@ -47,8 +47,9 @@ flowchart LR
 
 | Llamada | Herramientas permitidas | Qué no puede |
 |---|---|---|
-| Validar el pedido | `get_access_mode`, `get_balance`, `get_asset_quote` y los cuatro `validate_*` | Ejecutar, aceptar DDJJ, leer archivos, usar la terminal o la web |
+| Validar el pedido | `get_access_mode`, `get_balance`, `get_asset_quote`, los cuatro `validate_*` y `get_ddjj` (solo lectura: da el link del reglamento) | Ejecutar, aceptar DDJJ, leer archivos, usar la terminal o la web |
 | Ejecutar una orden | `get_access_mode`, el `validate_*` de esa orden y su `place_*` / `subscribe_fci` / `redeem_fci` | Otra operación, aceptar DDJJ, leer archivos, usar la terminal o la web |
+| Ejecutar una orden con reglamento aceptado | Lo mismo, más `get_ddjj` y `accept_ddjj`, solo si el usuario marcó en la app que leyó y acepta el reglamento de **esa** orden | Aceptar otra DDJJ u otra operación, leer archivos, usar la terminal o la web |
 
 El comando que arma `operaciones/agente_cli.py`:
 
@@ -64,6 +65,19 @@ claude -p --output-format json --tools "" \
 - `--no-session-persistence`: la conversación no se guarda. Tiempo máximo: 240 s para validar, 180 s para ejecutar.
 - La app solo acepta del agente resultados de órdenes que estaban en el pedido, con un estado conocido, y links de
   confirmación `https` de `invertironline.com`.
+
+### Reglamento del FCI (DDJJ)
+
+La primera vez que se suscribe un FCI, IOL pide **leer y aceptar su reglamento**. Al validar, el agente llama a
+`get_ddjj` y la app muestra la orden como *pendiente* con el botón **📄 Leer el reglamento** (link de IOL, por
+ejemplo `https://iolinversiones.com/mcp/documentacion/fci`). La aceptación es del usuario:
+
+1. Leé el reglamento y marcá **"Leí el reglamento y lo acepto para esta orden"**.
+2. Tocá **Aceptar y ejecutar**. Recién esa llamada tiene `accept_ddjj`, y solo para esa orden: acepta, valida con el
+   token y ejecuta.
+3. La aceptación queda en el registro (`reglamento aceptado`, con la orden y el link).
+
+Con el MCP en solo lectura, el botón queda apagado. El modo autónomo nunca acepta un reglamento.
 
 ### Instalar Claude Code y conectarle el MCP de IOL
 
