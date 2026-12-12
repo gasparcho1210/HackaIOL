@@ -49,12 +49,13 @@ Write-Host "MCP IOL: asistente de inversiones" -ForegroundColor White
 Write-Host "Carpeta: $Raiz"
 
 # ---------- 1. Python x64, 3.10 o más nuevo ----------
-# Devuelve "3.12 AMD64" o $null si no anda.
+# Devuelve "3.12 win-amd64" o $null si no anda. Usa sysconfig.get_platform() y no platform.machine(): un Python
+# x64 emulado en Windows ARM dice "ARM64" en platform.machine(), pero su plataforma es win-amd64.
 function Probar-Python([string] $Exe, [string[]] $Extra = @()) {
     if (-not $Exe) { return $null }
     if ($Exe -like "*\WindowsApps\*") { return $null }   # atajo de la Microsoft Store: abre la tienda
     try {
-        $salida = & $Exe @Extra -c "import sys, platform; print('%d.%d %s' % (sys.version_info[0], sys.version_info[1], platform.machine()))" 2>$null
+        $salida = & $Exe @Extra -c "import sys, sysconfig; print('%d.%d %s' % (sys.version_info[0], sys.version_info[1], sysconfig.get_platform()))" 2>$null
         if ($LASTEXITCODE -ne 0 -or -not $salida) { return $null }
         return ($salida | Select-Object -Last 1).Trim()
     } catch { return $null }
@@ -64,7 +65,7 @@ function Sirve([string] $Info) {
     if (-not $Info) { return $false }
     $version, $maquina = $Info.Split(" ")
     $mayor, $menor = $version.Split(".") | ForEach-Object { [int] $_ }
-    return ($mayor -eq 3 -and $menor -ge 10) -and ($maquina -notmatch "ARM")
+    return ($mayor -eq 3 -and $menor -ge 10) -and ($maquina -notmatch "arm|win32$")
 }
 
 $Venv = Join-Path $Raiz ".venv"
@@ -171,6 +172,12 @@ if (-not (Test-Path $ArchivoEnv)) {
     else { Aviso ".env sin credenciales: las notificaciones quedan en modo demo." }
 }
 $Claude = if ($env:CLAUDE_BIN) { $env:CLAUDE_BIN } else { (Get-Command claude -ErrorAction SilentlyContinue).Source }
+if (-not $Claude) {
+    # Claude Code que trae la app de escritorio de Claude (no queda en el PATH): el más nuevo.
+    $Claude = Get-ChildItem "$env:LOCALAPPDATA\Claude-Data\*\claude-code\*\*\claude.exe" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
+}
+if ($Claude) { $env:CLAUDE_BIN = $Claude }   # la app lo lee de CLAUDE_BIN
 if ($Claude) { Ok "Claude Code encontrado: 'Operar con el agente' y la cartera real se actualizan solos." }
 else { Aviso "No encontré Claude Code (comando 'claude'). La app anda igual con los snapshots; 'Operar con el agente' te da el prompt para copiar." }
 
@@ -199,7 +206,8 @@ $Proc = Start-Process -FilePath $VenvPy -ArgumentList $ArgsApp -WorkingDirectory
 $Listo = $false
 for ($i = 0; $i -lt 90 -and -not $Proc.HasExited; $i++) {
     try {
-        $r = Invoke-WebRequest "$Url/_stcore/health" -UseBasicParsing -TimeoutSec 2
+        # 127.0.0.1 y no localhost: localhost prueba primero ::1 (IPv6) y Streamlit escucha solo en IPv4.
+        $r = Invoke-WebRequest "http://127.0.0.1:$Puerto/_stcore/health" -UseBasicParsing -TimeoutSec 2
         if ($r.StatusCode -eq 200) { $Listo = $true; break }
     } catch { Start-Sleep -Seconds 1 }
 }

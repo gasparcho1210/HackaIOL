@@ -91,7 +91,7 @@ echo "  Para cerrarla, tocá Ctrl+C en esta ventana."
 APP=$!
 trap 'kill $APP 2>/dev/null' EXIT INT TERM
 for _ in $(seq 1 90); do
-  if "$PY" -c "import urllib.request,sys; urllib.request.urlopen('$URL/_stcore/health', timeout=2)" 2>/dev/null; then
+  if "$PY" -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:$PUERTO/_stcore/health', timeout=2)" 2>/dev/null; then
     ok "La app está andando."
     if [ -z "${SIN_NAVEGADOR:-}" ]; then
       if command -v open >/dev/null 2>&1; then open "$URL"; elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL" >/dev/null 2>&1 || true; fi
