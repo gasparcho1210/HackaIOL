@@ -115,8 +115,9 @@ Reglas fijas sobre los números que ya calcularon las otras secciones (`operacio
 | No operar | Precio local y del exterior no coinciden | Bloqueo | Análisis de balances |
 
 $S_t$ es el puntaje total de la tenencia en el Resumen de cartera (de −1 a +1). El 25% y el 10% se cambian en la
-barra lateral. Con los datos del 12/12 salen: invertir $5.000.000 en ADRDOLA, vender 15 MELI y 30 NVDA, comprar
-unos $947.000 de PAMP, y no operar YPFD.
+barra lateral. Con los datos del 12/12 salen: invertir $5.000.000 en ADRDOLA, vender 30 NVDA, comprar unos $947.000 de
+PAMP, y no operar YPFD. (MELI ya no entra: con el peso menor de los medios con paywall, su puntaje de noticias
+mejoró y salió de la alerta.)
 
 **Del radar solo se usan números** (puntaje, cantidad de notas, si hay alerta). Nunca el título, el resumen ni el
 link de una noticia. Un test lo controla (`test_ningun_texto_de_noticias_llega_al_pedido`).
